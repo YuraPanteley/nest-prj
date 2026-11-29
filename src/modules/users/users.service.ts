@@ -1,12 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- stubs, remove when implemented */
-import {
-  ConflictException,
-  Injectable,
-  NotImplementedException,
-} from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 import { QueryFailedError } from 'typeorm';
 
+import { EmailTakenException } from './email-taken.exception';
 import { normalizeEmail } from './normalize-email';
 import { User, UserStatus } from './user.entity';
 import { UsersRepository } from './users.repository';
@@ -54,7 +51,7 @@ export class UsersService {
       return safeUser;
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException('User with this email already exists');
+        throw new EmailTakenException(email);
       }
       throw error;
     }

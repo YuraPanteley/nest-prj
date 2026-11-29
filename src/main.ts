@@ -6,6 +6,7 @@ import {
 import compression from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
 import { ValidationPipe } from '@nestjs/common';
+import { createRequestValidationException } from '@/core/validation/request-validation.exception';
 import {
   initializeTransactionalContext,
   StorageDriver,
@@ -28,6 +29,7 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
+      exceptionFactory: createRequestValidationException,
     }),
   );
 

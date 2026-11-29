@@ -1,13 +1,11 @@
 import {
-  BadRequestException,
-  HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Transactional } from 'typeorm-transactional';
 
+import { AuditLogService } from '@/core/audit/audit-log.service';
 import { ConfigService } from '@/core/config/config.service';
 import { MailService } from '@/core/mail/mail.service';
 import { User, UserStatus } from '@/modules/users/user.entity';
@@ -20,6 +18,13 @@ import { RegistrationChallengeRepository } from './registration-challenge.reposi
 import { RegistrationSecretsService } from './registration-secrets.service';
 import { RegistrationSettings } from './registration-settings.entity';
 import { RegistrationSettingsRepository } from './registration-settings.repository';
+import {
+  AttemptsExhaustedException,
+  InvalidConfirmationException,
+  RegistrationUnavailableException,
+  ResendTooEarlyException,
+  ResendUnknownException,
+} from './registration.exceptions';
 import type {
   AccountSummary,
   ConfirmationMethod,
@@ -27,13 +32,13 @@ import type {
   RegisterResult,
 } from './registration.types';
 
-const INVALID_CONFIRMATION = 'Invalid or expired confirmation';
 const CHALLENGE_TTL_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 /** What the transaction decided; the email is sent only after the commit. */
 interface PendingOutcome {
+  userId: string;
   email: string;
   code: string | undefined;
   token: string | undefined;
@@ -50,6 +55,7 @@ export class RegistrationService {
   private readonly logger = new Logger(RegistrationService.name);
 
   constructor(
+    private readonly audit: AuditLogService,
     private readonly config: ConfigService,
     private readonly mailService: MailService,
     private readonly usersService: UsersService,
@@ -64,16 +70,25 @@ export class RegistrationService {
    * and the caller gets 503, so the user can use resend.
    */
   async register(dto: RegisterDto): Promise<RegisterResult> {
+    // Failures are exceptions that describe themselves, the global
+    // AuditExceptionFilter writes their audit record. Only successes are here.
     const outcome = await this.registerInTransaction(dto);
+
     if ('id' in outcome) {
+      this.audit.log('registration.succeeded', {
+        userId: outcome.id,
+        email: outcome.email,
+        status: 'active',
+      });
       return outcome;
     }
 
-    await this.sendConfirmationMailOrFail(
-      outcome.email,
-      outcome.code,
-      outcome.token,
-    );
+    this.audit.log('registration.succeeded', {
+      userId: outcome.userId,
+      email: outcome.email,
+      status: 'pending',
+    });
+    await this.sendConfirmationMailOrFail(outcome);
     return outcome.response;
   }
 
@@ -81,7 +96,7 @@ export class RegistrationService {
   private async registerInTransaction(
     dto: RegisterDto,
   ): Promise<AccountSummary | PendingOutcome> {
-    const settings = await this.getSettings();
+    const settings = await this.getSettings(dto.email);
 
     if (!settings.confirmationRequired) {
       const user = await this.usersService.create({
@@ -107,6 +122,7 @@ export class RegistrationService {
     });
 
     return {
+      userId: user.id,
       email: user.email,
       code,
       token,
@@ -121,22 +137,30 @@ export class RegistrationService {
    */
   async confirm(dto: ConfirmRegistrationDto): Promise<AccountSummary> {
     if (dto.token !== undefined) {
-      return this.confirmByToken(dto.token);
+      const account = await this.confirmByToken(dto.token);
+      this.audit.log('confirmation.succeeded', {
+        userId: account.id,
+        method: 'magic_link',
+      });
+      return account;
     }
 
     if (!dto.attemptId || !dto.code) {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new InvalidConfirmationException('otp');
     }
     const outcome = await this.confirmByCode(dto.attemptId, dto.code);
     if (outcome.kind === 'exhausted') {
-      throw new HttpException(
-        'Too many wrong codes, request a new one',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new AttemptsExhaustedException(dto.attemptId);
     }
     if (outcome.kind === 'invalid') {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new InvalidConfirmationException('otp', dto.attemptId);
     }
+
+    this.audit.log('confirmation.succeeded', {
+      userId: outcome.account.id,
+      method: 'otp',
+      attemptId: dto.attemptId,
+    });
     return outcome.account;
   }
 
@@ -149,14 +173,14 @@ export class RegistrationService {
     );
     // One answer for an unknown, used or expired token.
     if (!userId) {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new InvalidConfirmationException('magic_link');
     }
 
     // If the user is no longer pending, the throw rolls back the consume too.
     const activated = await this.usersService.activatePending(userId);
     const user = activated ? await this.usersService.findById(userId) : null;
     if (!user) {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new InvalidConfirmationException('magic_link');
     }
     return this.toAccount(user);
   }
@@ -207,11 +231,13 @@ export class RegistrationService {
    */
   async resend(dto: ResendRegistrationDto): Promise<ConfirmationRequired> {
     const outcome = await this.resendInTransaction(dto);
-    await this.sendConfirmationMailOrFail(
-      outcome.email,
-      outcome.code,
-      outcome.token,
-    );
+
+    this.audit.log('resend.accepted', {
+      userId: outcome.userId,
+      attemptId: outcome.response.attemptId,
+      email: outcome.email,
+    });
+    await this.sendConfirmationMailOrFail(outcome);
     return outcome.response;
   }
 
@@ -221,12 +247,12 @@ export class RegistrationService {
   ): Promise<PendingOutcome> {
     const user = await this.usersService.findByEmail(dto.email);
     if (!user || user.status !== UserStatus.Pending) {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new ResendUnknownException(dto.email);
     }
 
     const previous = await this.challengeRepository.findLatestByUserId(user.id);
     if (!previous) {
-      throw new BadRequestException(INVALID_CONFIRMATION);
+      throw new ResendUnknownException(dto.email);
     }
 
     const code = previous.codeHash ? this.secrets.generateCode() : undefined;
@@ -239,13 +265,11 @@ export class RegistrationService {
       cooldownSeconds: RESEND_COOLDOWN_SECONDS,
     });
     if (!attemptId) {
-      throw new HttpException(
-        `Resend is available once per ${RESEND_COOLDOWN_SECONDS} seconds`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
+      throw new ResendTooEarlyException(dto.email, RESEND_COOLDOWN_SECONDS);
     }
 
     return {
+      userId: user.id,
       email: user.email,
       code,
       token,
@@ -254,12 +278,10 @@ export class RegistrationService {
   }
 
   /** Settings are read inside the caller's transaction, no cache. */
-  private async getSettings(): Promise<RegistrationSettings> {
+  private async getSettings(email: string): Promise<RegistrationSettings> {
     const settings = await this.settingsRepository.get();
     if (!settings) {
-      throw new ServiceUnavailableException(
-        'Registration is temporarily unavailable',
-      );
+      throw new RegistrationUnavailableException(email);
     }
     return settings;
   }
@@ -305,10 +327,15 @@ export class RegistrationService {
   }
 
   private async sendConfirmationMailOrFail(
-    email: string,
-    code: string | undefined,
-    token: string | undefined,
+    outcome: PendingOutcome,
   ): Promise<void> {
+    const { userId, email, code, token, response } = outcome;
+    const auditData = {
+      userId,
+      attemptId: response.attemptId,
+      email,
+      method: response.method,
+    };
     const lines = ['Confirm your email to finish registration.'];
     if (code) {
       lines.push(`Your code: ${code}`);
@@ -327,8 +354,10 @@ export class RegistrationService {
         subject: 'Confirm your registration',
         text: lines.join('\n\n'),
       });
+      this.audit.log('confirmation.email_sent', auditData);
     } catch (error) {
       // The user and the attempt are already saved; resend can deliver again.
+      this.audit.log('confirmation.email_failed', auditData);
       this.logger.error(
         'Failed to send confirmation email',
         error instanceof Error ? error.stack : String(error),
