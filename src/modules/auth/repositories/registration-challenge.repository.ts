@@ -5,7 +5,7 @@ import { Repository } from 'typeorm';
 import {
   ChallengeConsumedReason,
   RegistrationChallenge,
-} from './registration-challenge.entity';
+} from '@/modules/auth/entities/registration-challenge.entity';
 
 @Injectable()
 export class RegistrationChallengeRepository {

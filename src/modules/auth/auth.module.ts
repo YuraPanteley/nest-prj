@@ -3,13 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { MailModule } from '@/core/mail/mail.module';
 import { UsersModule } from '@/modules/users/users.module';
-import { RegistrationChallenge } from './registration-challenge.entity';
-import { RegistrationChallengeRepository } from './registration-challenge.repository';
-import { RegistrationSecretsService } from './registration-secrets.service';
-import { RegistrationController } from './registration.controller';
-import { RegistrationService } from './registration.service';
-import { RegistrationSettingsRepository } from './registration-settings.repository';
-import { RegistrationSettings } from './registration-settings.entity';
+import { RegistrationChallenge } from '@/modules/auth/entities/registration-challenge.entity';
+import { RegistrationChallengeRepository } from '@/modules/auth/repositories/registration-challenge.repository';
+import { RegistrationSecretsService } from '@/modules/auth/services/registration-secrets.service';
+import { RegistrationController } from '@/modules/auth/controllers/registration.controller';
+import { RegistrationService } from '@/modules/auth/services/registration.service';
+import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
+import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
 
 @Module({
   imports: [

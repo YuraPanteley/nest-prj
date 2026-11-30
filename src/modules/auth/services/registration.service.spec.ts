@@ -7,17 +7,17 @@ import { MailService } from '@/core/mail/mail.service';
 import { EmailTakenException } from '@/modules/users/email-taken.exception';
 import { UserStatus } from '@/modules/users/user.entity';
 import { UsersService } from '@/modules/users/users.service';
-import { RegistrationChallengeRepository } from './registration-challenge.repository';
-import { RegistrationSecretsService } from './registration-secrets.service';
-import { RegistrationSettingsRepository } from './registration-settings.repository';
-import { ChallengeConsumedReason } from './registration-challenge.entity';
+import { RegistrationChallengeRepository } from '@/modules/auth/repositories/registration-challenge.repository';
+import { RegistrationSecretsService } from '@/modules/auth/services/registration-secrets.service';
+import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
+import { ChallengeConsumedReason } from '@/modules/auth/entities/registration-challenge.entity';
 import {
   AttemptsExhaustedException,
   InvalidConfirmationException,
   ResendTooEarlyException,
   ResendUnknownException,
-} from './registration.exceptions';
-import { RegistrationService } from './registration.service';
+} from '@/modules/auth/exceptions/registration.exceptions';
+import { RegistrationService } from '@/modules/auth/services/registration.service';
 
 // @Transactional() needs a real database connection. In a unit test it is
 // replaced with a decorator that does nothing, so the method runs as is.

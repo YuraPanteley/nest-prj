@@ -10,27 +10,27 @@ import { ConfigService } from '@/core/config/config.service';
 import { MailService } from '@/core/mail/mail.service';
 import { User, UserStatus } from '@/modules/users/user.entity';
 import { UsersService } from '@/modules/users/users.service';
-import { ConfirmRegistrationDto } from './dto/confirm-registration.dto';
-import { RegisterDto } from './dto/register.dto';
-import { ResendRegistrationDto } from './dto/resend-registration.dto';
-import { ChallengeConsumedReason } from './registration-challenge.entity';
-import { RegistrationChallengeRepository } from './registration-challenge.repository';
-import { RegistrationSecretsService } from './registration-secrets.service';
-import { RegistrationSettings } from './registration-settings.entity';
-import { RegistrationSettingsRepository } from './registration-settings.repository';
+import { ConfirmRegistrationDto } from '@/modules/auth/dto/confirm-registration.dto';
+import { RegisterDto } from '@/modules/auth/dto/register.dto';
+import { ResendRegistrationDto } from '@/modules/auth/dto/resend-registration.dto';
+import { ChallengeConsumedReason } from '@/modules/auth/entities/registration-challenge.entity';
+import { RegistrationChallengeRepository } from '@/modules/auth/repositories/registration-challenge.repository';
+import { RegistrationSecretsService } from '@/modules/auth/services/registration-secrets.service';
+import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
+import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
 import {
   AttemptsExhaustedException,
   InvalidConfirmationException,
   RegistrationUnavailableException,
   ResendTooEarlyException,
   ResendUnknownException,
-} from './registration.exceptions';
+} from '@/modules/auth/exceptions/registration.exceptions';
 import type {
   AccountSummary,
   ConfirmationMethod,
   ConfirmationRequired,
   RegisterResult,
-} from './registration.types';
+} from '@/modules/auth/types/registration.types';
 
 const CHALLENGE_TTL_MINUTES = 10;
 const MAX_CODE_ATTEMPTS = 5;
