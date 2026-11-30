@@ -1,3 +1,4 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsEmail,
@@ -40,6 +41,10 @@ export class RegisterDto {
   email: string;
 
   // Password is never trimmed: surrounding spaces are part of it.
+  @ApiProperty({
+    description:
+      'At least 8 characters, at most 72 bytes in UTF-8, with a letter and a digit.',
+  })
   @IsString()
   @MinLength(8)
   @MaxBytes(MAX_PASSWORD_BYTES)
