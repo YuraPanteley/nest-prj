@@ -5,13 +5,13 @@ import {
 } from '@nestjs/platform-fastify';
 import compression from '@fastify/compress';
 import fastifyCookie from '@fastify/cookie';
-import { ValidationPipe } from '@nestjs/common';
 import {
   initializeTransactionalContext,
   StorageDriver,
 } from 'typeorm-transactional';
 
 import { AppModule } from './core/app/app.module';
+import { configureApp } from './core/app/configure-app';
 import { ConfigService } from '@/core/config/config.service';
 
 async function bootstrap() {
@@ -24,11 +24,7 @@ async function bootstrap() {
 
   await app.register(compression);
 
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-    }),
-  );
+  configureApp(app);
 
   app.enableCors({
     origin: [

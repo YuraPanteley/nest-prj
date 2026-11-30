@@ -17,6 +17,9 @@ export interface Config {
    */
   THROTTLE_GLOBAL_TTL?: number;
   THROTTLE_GLOBAL_LIMIT?: number;
+  /** Stricter limit for register and resend, see @RegistrationThrottle(). */
+  REGISTRATION_THROTTLE_TTL?: number;
+  REGISTRATION_THROTTLE_LIMIT?: number;
 
   /**
    * PostgreSQL database options
@@ -29,4 +32,20 @@ export interface Config {
   POSTGRES_SYNCHRONIZE?: boolean;
   POSTGRES_LOGGING?: boolean;
   POSTGRES_MIGRATIONS_RUN?: boolean;
+
+  /**
+   * SMTP / mail options
+   */
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_SECURE?: boolean;
+  SMTP_USER?: string;
+  SMTP_PASSWORD?: string;
+  MAIL_FROM: string;
+
+  /**
+   * Registration options
+   */
+  REGISTRATION_SECRET_HMAC_KEY: string;
+  PUBLIC_APP_URL: string;
 }
