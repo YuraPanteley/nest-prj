@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { RegistrationSettings } from './registration-settings.entity';
+import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
 
 @Injectable()
 export class RegistrationSettingsRepository {

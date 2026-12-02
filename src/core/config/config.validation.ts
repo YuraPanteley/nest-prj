@@ -50,6 +50,6 @@ export const configValidationSchema = Joi.object<Config>({
    * Registration options
    * HMAC key: base64, at least 32 bytes (43+ base64 chars)
    */
-  REGISTRATION_SECRET_HMAC_KEY: Joi.string().base64().min(43).required(),
+  AUTH_SECRET_HMAC_KEY: Joi.string().base64().min(43).required(),
   PUBLIC_APP_URL: Joi.string().uri().required(),
 });

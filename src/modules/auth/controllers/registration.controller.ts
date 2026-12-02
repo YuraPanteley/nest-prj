@@ -10,16 +10,16 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 
 import { RegistrationThrottle } from '@/core/throttler/registration-throttle.decorator';
-import { ConfirmRegistrationDto } from './dto/confirm-registration.dto';
-import { RegisterDto } from './dto/register.dto';
-import { ResendRegistrationDto } from './dto/resend-registration.dto';
-import { RegistrationService } from './registration.service';
+import { ConfirmRegistrationDto } from '@/modules/auth/dto/confirm-registration.dto';
+import { RegisterDto } from '@/modules/auth/dto/register.dto';
+import { ResendRegistrationDto } from '@/modules/auth/dto/resend-registration.dto';
+import { RegistrationService } from '@/modules/auth/services/registration.service';
 import {
   AccountSummary,
   ConfirmationRequired,
   ErrorBody,
   RegisterResult,
-} from './registration.types';
+} from '@/modules/auth/types/registration.types';
 
 // The stricter limit covers every route of this controller; each route keeps
 // its own counter per client IP.

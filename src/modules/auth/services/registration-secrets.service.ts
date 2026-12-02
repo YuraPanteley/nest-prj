@@ -13,10 +13,7 @@ export class RegistrationSecretsService {
   private readonly key: Buffer;
 
   constructor(config: ConfigService) {
-    this.key = Buffer.from(
-      config.get('REGISTRATION_SECRET_HMAC_KEY'),
-      'base64',
-    );
+    this.key = Buffer.from(config.get('AUTH_SECRET_HMAC_KEY'), 'base64');
   }
 
   /** 6-digit one-time code, uniformly random, zero-padded. */
