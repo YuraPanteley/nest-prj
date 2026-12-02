@@ -10,6 +10,7 @@ import { RegistrationController } from '@/modules/auth/controllers/registration.
 import { RegistrationService } from '@/modules/auth/services/registration.service';
 import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
 import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
+import { LoginService } from '@/modules/auth/services/login.service';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { RegistrationSettings } from '@/modules/auth/entities/registration-setti
   controllers: [RegistrationController],
   providers: [
     RegistrationService,
+    LoginService,
     RegistrationSecretsService,
     RegistrationSettingsRepository,
     RegistrationChallengeRepository,

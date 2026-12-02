@@ -46,6 +46,6 @@ export interface Config {
   /**
    * Registration options
    */
-  REGISTRATION_SECRET_HMAC_KEY: string;
+  AUTH_SECRET_HMAC_KEY: string;
   PUBLIC_APP_URL: string;
 }
