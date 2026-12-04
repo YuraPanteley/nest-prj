@@ -9,6 +9,7 @@ import {
 } from 'typeorm-transactional';
 
 import { configureApp } from '@/core/app/configure-app';
+import { generateRequestId } from '@/core/app/request-id';
 import { MailService } from '@/core/mail/mail.service';
 
 export interface SentMail {
@@ -64,7 +65,7 @@ export async function createTestApp(
     .compile();
 
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
-    new FastifyAdapter(),
+    new FastifyAdapter({ genReqId: generateRequestId }),
   );
   configureApp(app);
 

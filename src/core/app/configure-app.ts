@@ -1,6 +1,8 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import type { FastifyInstance } from 'fastify';
 
+import { runWithRequestContext } from '@/core/app/request-context';
 import { createRequestValidationException } from '@/core/validation/request-validation.exception';
 
 /**
@@ -8,6 +10,15 @@ import { createRequestValidationException } from '@/core/validation/request-vali
  * run the application exactly as it is configured in production.
  */
 export function configureApp(app: INestApplication): void {
+  // Everything that handles a request runs inside its context (see
+  // request-context.ts), so the request id is available anywhere.
+  const fastify = app.getHttpAdapter().getInstance() as FastifyInstance;
+  fastify.addHook('onRequest', (request, reply, done) => {
+    // The client (or support) can quote this id to find the audit records.
+    void reply.header('x-request-id', request.id);
+    runWithRequestContext({ requestId: request.id }, done);
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

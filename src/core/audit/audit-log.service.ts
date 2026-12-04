@@ -1,5 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { getRequestId } from '@/core/app/request-context';
+
 import { AuditEvent, AuditEventMap, AuditRecord } from './audit-events';
 
 /** `john@example.com` -> `j***@example.com`. */
@@ -30,7 +32,13 @@ export class AuditLogService {
   }
 
   private write(event: AuditEvent, data: object): void {
-    const record: Record<string, unknown> = { event, ...data };
+    const record: Record<string, unknown> = {
+      ts: new Date().toISOString(),
+      // `undefined` outside of an HTTP request: JSON.stringify drops the field.
+      requestId: getRequestId(),
+      event,
+      ...data,
+    };
     if (typeof record.email === 'string') {
       record.email = maskEmail(record.email);
     }

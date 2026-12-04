@@ -12,6 +12,7 @@ import {
 
 import { AppModule } from './core/app/app.module';
 import { configureApp } from './core/app/configure-app';
+import { generateRequestId } from './core/app/request-id';
 import { ConfigService } from '@/core/config/config.service';
 
 async function bootstrap() {
@@ -19,7 +20,7 @@ async function bootstrap() {
 
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(),
+    new FastifyAdapter({ genReqId: generateRequestId }),
   );
 
   await app.register(compression);
