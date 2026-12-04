@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 
+import { AuditEmailHasher } from './audit-email-hasher.service';
 import { AuditExceptionFilter } from './audit-exception.filter';
 import { AuditLogService } from './audit-log.service';
 
@@ -8,6 +9,7 @@ import { AuditLogService } from './audit-log.service';
 @Module({
   providers: [
     AuditLogService,
+    AuditEmailHasher,
     { provide: APP_FILTER, useClass: AuditExceptionFilter },
   ],
   exports: [AuditLogService],

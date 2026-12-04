@@ -2,16 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { getRequestId } from '@/core/app/request-context';
 
+import { AuditEmailHasher } from './audit-email-hasher.service';
 import { AuditEvent, AuditEventMap, AuditRecord } from './audit-events';
-
-/** `john@example.com` -> `j***@example.com`. */
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf('@');
-  if (at <= 0) {
-    return '***';
-  }
-  return `${email[0]}***${email.slice(at)}`;
-}
 
 /**
  * One place for audit records. Each record is a single JSON line on stdout
@@ -21,6 +13,8 @@ export function maskEmail(email: string): string {
 @Injectable()
 export class AuditLogService {
   private readonly logger = new Logger('Audit');
+
+  constructor(private readonly emailHasher: AuditEmailHasher) {}
 
   log<E extends AuditEvent>(event: E, data: AuditEventMap[E]): void {
     this.write(event, data);
@@ -39,8 +33,10 @@ export class AuditLogService {
       event,
       ...data,
     };
+    // The address itself never reaches the log, only its irreversible id.
     if (typeof record.email === 'string') {
-      record.email = maskEmail(record.email);
+      record.emailHash = this.emailHasher.hash(record.email);
+      delete record.email;
     }
 
     const line = JSON.stringify(record);

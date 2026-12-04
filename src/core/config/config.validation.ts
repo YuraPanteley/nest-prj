@@ -52,4 +52,15 @@ export const configValidationSchema = Joi.object<Config>({
    */
   AUTH_SECRET_HMAC_KEY: Joi.string().base64().min(43).required(),
   PUBLIC_APP_URL: Joi.string().uri().required(),
+
+  /**
+   * Audit log options
+   * HMAC key for pseudonymous email ids: base64, at least 32 bytes.
+   * Must differ from AUTH_SECRET_HMAC_KEY.
+   */
+  AUDIT_EMAIL_HMAC_KEY: Joi.string()
+    .base64()
+    .min(43)
+    .invalid(Joi.ref('AUTH_SECRET_HMAC_KEY'))
+    .required(),
 });

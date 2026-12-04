@@ -3,7 +3,7 @@ type ConfirmationMethod = 'otp' | 'magic_link' | 'otp_and_magic_link';
 /**
  * Every audit event and the ONLY fields it may carry. A password, a hash, a
  * code, a token or a request body have no field here, so they cannot be
- * logged by accident: the compiler rejects them. `email` is masked on output.
+ * logged by accident: the compiler rejects them. `email` is replaced by `emailHash` on output.
  */
 export interface AuditEventMap {
   'registration.succeeded': {

@@ -48,4 +48,9 @@ export interface Config {
    */
   AUTH_SECRET_HMAC_KEY: string;
   PUBLIC_APP_URL: string;
+
+  /**
+   * Audit log options
+   */
+  AUDIT_EMAIL_HMAC_KEY: string;
 }
