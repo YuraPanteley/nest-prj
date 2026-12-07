@@ -8,6 +8,7 @@ import { UsersService } from '@/modules/users/users.service';
 
 import { InvalidCredentialsException } from '../../exceptions/login.exceptions';
 import { DummyPasswordHash } from '../dummy-password-hash.service';
+import { LoginConfirmationService } from '../login-confirmation.service';
 import { LoginService } from '../login.service';
 import { TokenService } from '../token.service';
 
@@ -64,6 +65,7 @@ describe('LoginService.checkCredentials', () => {
       {} as TokenService, // checkCredentials makes no tokens
       {} as ConfigService,
       {} as AuditLogService, // checkCredentials writes no audit record itself
+      {} as LoginConfirmationService, // only login() uses it
     );
   });
 
