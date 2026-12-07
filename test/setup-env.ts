@@ -12,3 +12,13 @@ process.env.POSTGRES_MIGRATIONS_RUN = 'true';
 // Limits are tested separately, here they must not get in the way.
 process.env.THROTTLE_GLOBAL_LIMIT = '100000';
 process.env.REGISTRATION_THROTTLE_LIMIT = '100000';
+
+// Login keys. The same fixed values on every run, so a failing test can be
+// repeated, and different from each other, as the config schema demands.
+// They exist only in the e2e process and sign nothing outside of it.
+const testKey = (fill: string) => Buffer.alloc(32, fill).toString('base64');
+process.env.JWT_ACCESS_SECRET = testKey('a');
+process.env.JWT_REFRESH_SECRET = testKey('b');
+process.env.LOGIN_CHALLENGE_HMAC_KEY = testKey('c');
+process.env.JWT_ISSUER = 'e2e-issuer';
+process.env.JWT_AUDIENCE = 'e2e-audience';

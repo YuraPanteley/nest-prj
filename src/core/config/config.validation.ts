@@ -2,6 +2,33 @@ import Joi from 'joi';
 
 import { Config } from './config.types';
 
+const MIN_SECRET_KEY_BYTES = 32;
+
+/**
+ * A base64 string that decodes to at least 32 bytes. The bytes are counted
+ * after decoding: counting characters is wrong, because the `=` padding is
+ * characters too, so a 31-byte key is as long as a 32-byte one (44 chars).
+ */
+const secretKey = () =>
+  Joi.string()
+    .base64()
+    .custom((value: string, helpers) =>
+      Buffer.from(value, 'base64').length >= MIN_SECRET_KEY_BYTES
+        ? value
+        : helpers.message({
+            custom: `{{#label}} must be at least ${MIN_SECRET_KEY_BYTES} bytes`,
+          }),
+    );
+
+/** Secrets that must never share a value. */
+const DISTINCT_SECRET_KEYS: (keyof Config)[] = [
+  'AUTH_SECRET_HMAC_KEY',
+  'AUDIT_EMAIL_HMAC_KEY',
+  'JWT_ACCESS_SECRET',
+  'JWT_REFRESH_SECRET',
+  'LOGIN_CHALLENGE_HMAC_KEY',
+];
+
 export const configValidationSchema = Joi.object<Config>({
   PORT: Joi.number().port().required(),
   NODE_ENV: Joi.string().valid('development', 'production').required(),
@@ -48,19 +75,62 @@ export const configValidationSchema = Joi.object<Config>({
 
   /**
    * Registration options
-   * HMAC key: base64, at least 32 bytes (43+ base64 chars)
+   * HMAC key: base64, at least 32 bytes
    */
-  AUTH_SECRET_HMAC_KEY: Joi.string().base64().min(43).required(),
+  AUTH_SECRET_HMAC_KEY: secretKey().required(),
   PUBLIC_APP_URL: Joi.string().uri().required(),
 
   /**
    * Audit log options
    * HMAC key for pseudonymous email ids: base64, at least 32 bytes.
-   * Must differ from AUTH_SECRET_HMAC_KEY.
+   * It must differ from the other keys, see DISTINCT_SECRET_KEYS.
    */
-  AUDIT_EMAIL_HMAC_KEY: Joi.string()
-    .base64()
-    .min(43)
-    .invalid(Joi.ref('AUTH_SECRET_HMAC_KEY'))
-    .required(),
+  AUDIT_EMAIL_HMAC_KEY: secretKey().required(),
+
+  /**
+   * Login options
+   * Keys: base64, at least 32 bytes. They must differ
+   * from the other keys, see DISTINCT_SECRET_KEYS.
+   */
+  JWT_ACCESS_SECRET: secretKey().required(),
+  JWT_REFRESH_SECRET: secretKey().required(),
+  LOGIN_CHALLENGE_HMAC_KEY: secretKey().required(),
+
+  /**
+   * Written into every token and checked on every request. Spaces are cut
+   * off first, and Joi rejects an empty string, so a blank value stops the
+   * start as well.
+   */
+  JWT_ISSUER: Joi.string().trim().required(),
+  JWT_AUDIENCE: Joi.string().trim().required(),
+
+  /**
+   * Second step of login by email. The server uses one method, chosen here.
+   * The method is required only while the confirmation is on, and then it
+   * must be exactly `otp` or `magic_link`.
+   */
+  LOGIN_EMAIL_CONFIRMATION_ENABLED: Joi.boolean().optional().default(false),
+  LOGIN_EMAIL_CONFIRMATION_METHOD: Joi.string()
+    .valid('otp', 'magic_link')
+    .when('LOGIN_EMAIL_CONFIRMATION_ENABLED', {
+      is: true,
+      then: Joi.required(),
+      otherwise: Joi.optional(),
+    }),
+}).custom((config: Config, helpers) => {
+  // One key for two jobs would let a leak of one weaken the other, so every
+  // secret must be its own random value. Only the names go into the message.
+  const owners = new Map<string, keyof Config>();
+  for (const name of DISTINCT_SECRET_KEYS) {
+    const value = config[name];
+    if (typeof value !== 'string') {
+      continue; // missing: its own rule reports it
+    }
+    const owner = owners.get(value);
+    if (owner) {
+      return helpers.message({ custom: `${name} must differ from ${owner}` });
+    }
+    owners.set(value, name);
+  }
+  return config;
 });

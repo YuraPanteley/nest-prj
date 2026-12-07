@@ -53,4 +53,17 @@ export interface Config {
    * Audit log options
    */
   AUDIT_EMAIL_HMAC_KEY: string;
+
+  /**
+   * Login options
+   */
+  JWT_ACCESS_SECRET: string;
+  JWT_REFRESH_SECRET: string;
+  JWT_ISSUER: string;
+  JWT_AUDIENCE: string;
+  /** Key for the HMACs of login confirmation codes and tokens. */
+  LOGIN_CHALLENGE_HMAC_KEY: string;
+  LOGIN_EMAIL_CONFIRMATION_ENABLED: boolean;
+  /** The one method the server uses; required when the confirmation is on. */
+  LOGIN_EMAIL_CONFIRMATION_METHOD?: 'otp' | 'magic_link';
 }
