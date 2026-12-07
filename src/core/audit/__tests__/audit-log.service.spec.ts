@@ -2,8 +2,8 @@ import { Logger } from '@nestjs/common';
 
 import { runWithRequestContext } from '@/core/app/request-context';
 
-import { AuditEmailHasher } from './audit-email-hasher.service';
-import { AuditLogService } from './audit-log.service';
+import { AuditEmailHasher } from '../audit-email-hasher.service';
+import { AuditLogService } from '../audit-log.service';
 
 describe('AuditLogService', () => {
   let service: AuditLogService;

@@ -2,8 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { HealthCheckService } from '@nestjs/terminus';
 
 import { ConfigService } from '@/core/config/config.service';
-import { HealthController } from './health.controller';
-import { HealthService } from './health.service';
+import { HealthController } from '../health.controller';
+import { HealthService } from '../health.service';
 
 describe('HealthController', () => {
   let controller: HealthController;

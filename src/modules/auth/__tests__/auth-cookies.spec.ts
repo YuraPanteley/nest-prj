@@ -6,7 +6,7 @@ import {
   clearAuthCookies,
   REFRESH_COOKIE,
   setAuthCookies,
-} from './auth-cookies';
+} from '../auth-cookies';
 
 /** `name=value; Attr; Attr=1` as {value, attributes (lower case)}. */
 function parseSetCookie(header: string) {

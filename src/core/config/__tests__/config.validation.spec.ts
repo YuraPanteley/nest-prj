@@ -1,4 +1,4 @@
-import { configValidationSchema } from './config.validation';
+import { configValidationSchema } from '../config.validation';
 
 /** `n` bytes of one repeated character, as a base64 key. */
 const key = (fill: string, bytes = 32) =>

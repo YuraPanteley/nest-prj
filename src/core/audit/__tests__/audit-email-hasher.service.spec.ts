@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 
 import { ConfigService } from '@/core/config/config.service';
 
-import { AuditEmailHasher } from './audit-email-hasher.service';
+import { AuditEmailHasher } from '../audit-email-hasher.service';
 
 function createHasher(key = randomBytes(32).toString('base64')) {
   const config = { get: () => key } as unknown as ConfigService;

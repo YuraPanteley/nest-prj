@@ -1,6 +1,6 @@
-import { User, UserStatus } from './user.entity';
-import { UsersRepository } from './users.repository';
-import { UsersService } from './users.service';
+import { User, UserStatus } from '../user.entity';
+import { UsersRepository } from '../users.repository';
+import { UsersService } from '../users.service';
 
 describe('UsersService.findForLogin', () => {
   let repository: { findByEmailWithPasswordHash: jest.Mock };

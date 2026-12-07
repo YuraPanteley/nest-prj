@@ -6,8 +6,8 @@ import { ConfigService } from '@/core/config/config.service';
 import {
   INVALID_TOKEN,
   InvalidTokenException,
-} from '../exceptions/token.exceptions';
-import { TokenService } from './token.service';
+} from '../../exceptions/token.exceptions';
+import { TokenService } from '../token.service';
 
 const CONFIG: Record<string, string> = {
   JWT_ACCESS_SECRET: Buffer.alloc(32, 'a').toString('base64'),

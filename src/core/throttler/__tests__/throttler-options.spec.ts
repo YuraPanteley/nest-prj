@@ -3,9 +3,9 @@ import { Reflector } from '@nestjs/core';
 
 import { ConfigService } from '@/core/config/config.service';
 
-import { LoginThrottle } from './login-throttle.decorator';
-import { RegistrationThrottle } from './registration-throttle.decorator';
-import { createThrottlerOptions } from './throttler-options';
+import { LoginThrottle } from '../login-throttle.decorator';
+import { RegistrationThrottle } from '../registration-throttle.decorator';
+import { createThrottlerOptions } from '../throttler-options';
 
 class Routes {
   @LoginThrottle()

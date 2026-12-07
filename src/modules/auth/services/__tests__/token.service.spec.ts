@@ -6,7 +6,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
   TokenService,
-} from './token.service';
+} from '../token.service';
 
 const CONFIG: Record<string, string> = {
   JWT_ACCESS_SECRET: Buffer.alloc(32, 'a').toString('base64'),

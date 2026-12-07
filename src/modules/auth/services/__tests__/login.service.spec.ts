@@ -1,14 +1,15 @@
 import * as argon2 from 'argon2';
 
 import { AuditRecord } from '@/core/audit/audit-events';
+import { AuditLogService } from '@/core/audit/audit-log.service';
 import { ConfigService } from '@/core/config/config.service';
 import { User, UserStatus } from '@/modules/users/user.entity';
 import { UsersService } from '@/modules/users/users.service';
 
-import { InvalidCredentialsException } from '../exceptions/login.exceptions';
-import { DummyPasswordHash } from './dummy-password-hash.service';
-import { LoginService } from './login.service';
-import { TokenService } from './token.service';
+import { InvalidCredentialsException } from '../../exceptions/login.exceptions';
+import { DummyPasswordHash } from '../dummy-password-hash.service';
+import { LoginService } from '../login.service';
+import { TokenService } from '../token.service';
 
 // The real argon2, only watched: the calls are counted, the work is done.
 jest.mock('argon2', () => {
@@ -62,6 +63,7 @@ describe('LoginService.checkCredentials', () => {
       dummy as unknown as DummyPasswordHash,
       {} as TokenService, // checkCredentials makes no tokens
       {} as ConfigService,
+      {} as AuditLogService, // checkCredentials writes no audit record itself
     );
   });
 

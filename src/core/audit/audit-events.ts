@@ -57,6 +57,12 @@ export interface AuditEventMap {
   };
 
   /**
+   * Both tokens were issued. Written after they were made, never for a login
+   * that still waits for a second step. Only the user: no token, no cookie.
+   */
+  'login.succeeded': { userId: string };
+
+  /**
    * The client always gets the same neutral 401; the reason is for the log
    * only. A known user is recorded by `userId`, an unknown email only by its
    * irreversible `emailHash`.

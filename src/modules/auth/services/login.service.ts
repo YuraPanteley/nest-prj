@@ -1,6 +1,7 @@
 import { Injectable, NotImplementedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
+import { AuditLogService } from '@/core/audit/audit-log.service';
 import { ConfigService } from '@/core/config/config.service';
 import { UserStatus } from '@/modules/users/user.entity';
 import { PublicUser, UsersService } from '@/modules/users/users.service';
@@ -22,6 +23,7 @@ export class LoginService {
     private readonly dummyPasswordHash: DummyPasswordHash,
     private readonly tokenService: TokenService,
     private readonly config: ConfigService,
+    private readonly audit: AuditLogService,
   ) {}
 
   /**
@@ -47,6 +49,8 @@ export class LoginService {
       this.tokenService.signAccessToken(user.id),
       this.tokenService.signRefreshToken(user.id),
     ]);
+    // After the tokens exist: a login that failed half way is not a success.
+    this.audit.log('login.succeeded', { userId: user.id });
     return { user, accessToken, refreshToken };
   }
 

@@ -1,6 +1,6 @@
 import * as argon2 from 'argon2';
 
-import { DummyPasswordHash } from './dummy-password-hash.service';
+import { DummyPasswordHash } from '../dummy-password-hash.service';
 
 // The real argon2, only watched: the calls are counted, the work is done.
 jest.mock('argon2', () => {

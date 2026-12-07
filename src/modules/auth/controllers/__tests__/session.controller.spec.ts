@@ -7,24 +7,38 @@ import { Test } from '@nestjs/testing';
 
 import { configureApp } from '@/core/app/configure-app';
 import { InvalidCredentialsException } from '@/modules/auth/exceptions/login.exceptions';
+import { InvalidTokenException } from '@/modules/auth/exceptions/token.exceptions';
 import { LoginService } from '@/modules/auth/services/login.service';
+import { RefreshService } from '@/modules/auth/services/refresh.service';
 
-import { SessionController } from './session.controller';
+import { SessionController } from '../session.controller';
 
 /**
  * The real controller, validation and cookie plugin over real HTTP, with the
  * login service replaced: no database is needed. The whole flow with a
  * database is for the e2e tests.
  */
-describe('SessionController POST /auth/login', () => {
+describe('SessionController', () => {
   let app: NestFastifyApplication;
   let loginService: { login: jest.Mock };
+  let refreshService: { refresh: jest.Mock };
+
+  /** What `RefreshService.refresh` gives for a good refresh token. */
+  const refreshed = {
+    user: { id: 'u1', email: 'john@example.com', status: 'active' },
+    accessToken: 'new-access.jwt',
+    refreshToken: 'new-refresh.jwt',
+  };
 
   beforeAll(async () => {
     loginService = { login: jest.fn() };
+    refreshService = { refresh: jest.fn() };
     const moduleRef = await Test.createTestingModule({
       controllers: [SessionController],
-      providers: [{ provide: LoginService, useValue: loginService }],
+      providers: [
+        { provide: LoginService, useValue: loginService },
+        { provide: RefreshService, useValue: refreshService },
+      ],
     }).compile();
 
     app = moduleRef.createNestApplication<NestFastifyApplication>(
@@ -42,6 +56,7 @@ describe('SessionController POST /auth/login', () => {
 
   beforeEach(() => {
     loginService.login.mockReset();
+    refreshService.refresh.mockReset();
   });
 
   const post = (payload: unknown) =>
@@ -152,6 +167,116 @@ describe('SessionController POST /auth/login', () => {
       expect(response.statusCode).toBe(400);
       expect(loginService.login).not.toHaveBeenCalled();
       expect(response.headers['set-cookie']).toBeUndefined();
+    });
+  });
+
+  describe('POST /auth/refresh', () => {
+    const refresh = (cookies?: Record<string, string>) =>
+      app.inject({ method: 'POST', url: '/auth/refresh', cookies });
+
+    it('hands the refresh cookie to the service, and only that one', async () => {
+      refreshService.refresh.mockResolvedValue(refreshed);
+
+      await refresh({
+        access_token: 'a.jwt',
+        refresh_token: 'old-refresh.jwt',
+      });
+
+      expect(refreshService.refresh).toHaveBeenCalledWith('old-refresh.jwt');
+    });
+
+    it('answers 200 with the account, replaces both cookies and shows no token', async () => {
+      refreshService.refresh.mockResolvedValue(refreshed);
+
+      const response = await refresh({ refresh_token: 'old-refresh.jwt' });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({
+        id: 'u1',
+        email: 'john@example.com',
+        status: 'active',
+      });
+      expect(response.body).not.toContain('new-refresh.jwt');
+      const cookies = response.headers['set-cookie'] as string[];
+      expect(cookies).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^access_token=new-access\.jwt;.*HttpOnly/),
+          expect.stringMatching(/^refresh_token=new-refresh\.jwt;.*HttpOnly/),
+        ]),
+      );
+    });
+
+    it('calls the service with nothing when there is no refresh cookie', async () => {
+      refreshService.refresh.mockRejectedValue(
+        new InvalidTokenException('missing'),
+      );
+
+      await refresh();
+
+      expect(refreshService.refresh).toHaveBeenCalledWith(undefined);
+    });
+
+    it('passes the general 401 on, with no cookie', async () => {
+      refreshService.refresh.mockRejectedValue(
+        new InvalidTokenException('expired'),
+      );
+
+      const response = await refresh({ refresh_token: 'old-refresh.jwt' });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toEqual({
+        statusCode: 401,
+        message: 'Invalid or missing token',
+        error: 'Unauthorized',
+      });
+      expect(response.headers['set-cookie']).toBeUndefined();
+    });
+  });
+
+  describe('POST /auth/logout', () => {
+    const logout = (cookies?: Record<string, string>) =>
+      app.inject({ method: 'POST', url: '/auth/logout', cookies });
+
+    it('answers 204 and clears both cookies', async () => {
+      const response = await logout({
+        access_token: 'a.jwt',
+        refresh_token: 'r.jwt',
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(response.body).toBe('');
+      const cookies = response.headers['set-cookie'] as string[];
+      expect(cookies).toHaveLength(2);
+      expect(cookies).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/^access_token=;/),
+          expect.stringMatching(/^refresh_token=;/),
+        ]),
+      );
+    });
+
+    it('works without any cookie', async () => {
+      const response = await logout();
+
+      expect(response.statusCode).toBe(204);
+      expect(response.headers['set-cookie']).toHaveLength(2);
+    });
+
+    it('works with cookies that are not valid tokens, and when repeated', async () => {
+      const cookies = { access_token: 'garbage', refresh_token: 'garbage' };
+
+      const first = await logout(cookies);
+      const second = await logout(cookies);
+
+      expect(first.statusCode).toBe(204);
+      expect(second.statusCode).toBe(204);
+    });
+
+    it('asks nothing of the services: nobody has to be signed in', async () => {
+      await logout({ refresh_token: 'r.jwt' });
+
+      expect(loginService.login).not.toHaveBeenCalled();
+      expect(refreshService.refresh).not.toHaveBeenCalled();
     });
   });
 });

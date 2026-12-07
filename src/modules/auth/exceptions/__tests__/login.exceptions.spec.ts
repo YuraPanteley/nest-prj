@@ -3,7 +3,7 @@ import { isAuditable } from '@/core/audit/audit-events';
 import {
   INVALID_CREDENTIALS,
   InvalidCredentialsException,
-} from './login.exceptions';
+} from '../login.exceptions';
 
 describe('InvalidCredentialsException', () => {
   const failures = [

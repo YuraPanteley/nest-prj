@@ -15,6 +15,7 @@ import { RegistrationSettings } from '@/modules/auth/entities/registration-setti
 import { LoginService } from '@/modules/auth/services/login.service';
 import { DummyPasswordHash } from '@/modules/auth/services/dummy-password-hash.service';
 import { TokenService } from '@/modules/auth/services/token.service';
+import { RefreshService } from '@/modules/auth/services/refresh.service';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { TokenService } from '@/modules/auth/services/token.service';
   providers: [
     RegistrationService,
     LoginService,
+    RefreshService,
     DummyPasswordHash,
     TokenService,
     RegistrationSecretsService,
