@@ -1,18 +1,54 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotImplementedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
+import { ConfigService } from '@/core/config/config.service';
 import { UserStatus } from '@/modules/users/user.entity';
 import { PublicUser, UsersService } from '@/modules/users/users.service';
 
 import { InvalidCredentialsException } from '../exceptions/login.exceptions';
 import { DummyPasswordHash } from './dummy-password-hash.service';
+import { TokenService } from './token.service';
+
+export interface LoginResult {
+  user: PublicUser;
+  accessToken: string;
+  refreshToken: string;
+}
 
 @Injectable()
 export class LoginService {
   constructor(
     private readonly usersService: UsersService,
     private readonly dummyPasswordHash: DummyPasswordHash,
+    private readonly tokenService: TokenService,
+    private readonly config: ConfigService,
   ) {}
+
+  /**
+   * Login by email and password. With the email confirmation off, the user
+   * gets both tokens at once.
+   *
+   * With it on, the second step (a code or a link) is not built yet. Until it
+   * is, the login is refused (501) after the password check, and no token is
+   * made: turning the setting on must never let people in without the step.
+   */
+  async login(email: string, password: string): Promise<LoginResult> {
+    const user = await this.checkCredentials(email, password);
+
+    if (
+      String(this.config.get('LOGIN_EMAIL_CONFIRMATION_ENABLED')) === 'true'
+    ) {
+      throw new NotImplementedException(
+        'Login confirmation by email is not available yet',
+      );
+    }
+
+    const [accessToken, refreshToken] = await Promise.all([
+      this.tokenService.signAccessToken(user.id),
+      this.tokenService.signRefreshToken(user.id),
+    ]);
+    return { user, accessToken, refreshToken };
+  }
 
   /**
    * The user when the email and the password are right and the account is

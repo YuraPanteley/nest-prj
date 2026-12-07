@@ -7,33 +7,14 @@ import {
 
 import { ConfigModule } from '@/core/config/config.module';
 import { ConfigService } from '@/core/config/config.service';
-import { REGISTRATION_THROTTLE_KEY } from './registration-throttle.decorator';
+import { createThrottlerOptions } from './throttler-options';
 
 @Module({
   imports: [
     NestThrottlerModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService, Reflector],
-      useFactory: (config: ConfigService, reflector: Reflector) => [
-        // Applies to every route.
-        {
-          name: 'default',
-          ttl: Number(config.get('THROTTLE_GLOBAL_TTL')),
-          limit: Number(config.get('THROTTLE_GLOBAL_LIMIT')),
-        },
-        // Applies only to routes marked with @RegistrationThrottle().
-        // The counter is kept per route and per client IP.
-        {
-          name: 'registration',
-          ttl: Number(config.get('REGISTRATION_THROTTLE_TTL')),
-          limit: Number(config.get('REGISTRATION_THROTTLE_LIMIT')),
-          skipIf: (context) =>
-            !reflector.getAllAndOverride<boolean>(REGISTRATION_THROTTLE_KEY, [
-              context.getHandler(),
-              context.getClass(),
-            ]),
-        },
-      ],
+      useFactory: createThrottlerOptions,
     }),
   ],
   // Without a guard the limits above would not be enforced at all.

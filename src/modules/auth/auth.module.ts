@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { MailModule } from '@/core/mail/mail.module';
@@ -7,23 +8,28 @@ import { RegistrationChallenge } from '@/modules/auth/entities/registration-chal
 import { RegistrationChallengeRepository } from '@/modules/auth/repositories/registration-challenge.repository';
 import { RegistrationSecretsService } from '@/modules/auth/services/registration-secrets.service';
 import { RegistrationController } from '@/modules/auth/controllers/registration.controller';
+import { SessionController } from '@/modules/auth/controllers/session.controller';
 import { RegistrationService } from '@/modules/auth/services/registration.service';
 import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
 import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
 import { LoginService } from '@/modules/auth/services/login.service';
 import { DummyPasswordHash } from '@/modules/auth/services/dummy-password-hash.service';
+import { TokenService } from '@/modules/auth/services/token.service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([RegistrationSettings, RegistrationChallenge]),
     UsersModule,
     MailModule,
+    // No default secret: every token is signed with its own key, see TokenService.
+    JwtModule.register({}),
   ],
-  controllers: [RegistrationController],
+  controllers: [RegistrationController, SessionController],
   providers: [
     RegistrationService,
     LoginService,
     DummyPasswordHash,
+    TokenService,
     RegistrationSecretsService,
     RegistrationSettingsRepository,
     RegistrationChallengeRepository,

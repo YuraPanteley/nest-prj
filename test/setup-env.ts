@@ -12,6 +12,7 @@ process.env.POSTGRES_MIGRATIONS_RUN = 'true';
 // Limits are tested separately, here they must not get in the way.
 process.env.THROTTLE_GLOBAL_LIMIT = '100000';
 process.env.REGISTRATION_THROTTLE_LIMIT = '100000';
+process.env.LOGIN_THROTTLE_LIMIT = '100000';
 
 // Login keys. The same fixed values on every run, so a failing test can be
 // repeated, and different from each other, as the config schema demands.

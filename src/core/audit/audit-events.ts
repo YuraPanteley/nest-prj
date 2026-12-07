@@ -1,5 +1,15 @@
 type ConfirmationMethod = 'otp' | 'magic_link' | 'otp_and_magic_link';
 
+/** Why a JWT was refused: the categories of the spec, nothing finer. */
+export type JwtRejectionReason =
+  | 'missing'
+  | 'malformed'
+  | 'signature'
+  | 'expired'
+  | 'claims'
+  | 'token_use'
+  | 'user_inactive';
+
 /**
  * Every audit event and the ONLY fields it may carry. A password, a hash, a
  * code, a token or a request body have no field here, so they cannot be
@@ -54,6 +64,13 @@ export interface AuditEventMap {
   'login.failed':
     | { userId: string; reason: 'wrong_password' | 'not_active' }
     | { email: string; reason: 'unknown_user' };
+
+  /**
+   * A token was refused. The client gets only a general 401; the category is
+   * for the log. `userId` is set only when the signature was already proven
+   * right, so it can be trusted.
+   */
+  'jwt.rejected': { reason: JwtRejectionReason; userId?: string };
 
   /** The throttler guard refused the request (429). No IP, no body. */
   'request.rate_limited': { method: string; route: string };

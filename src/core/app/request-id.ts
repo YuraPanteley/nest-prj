@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import type { IncomingMessage } from 'http';
+import type { IncomingHttpHeaders } from 'http';
 
 const SAFE_REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -11,7 +11,9 @@ const SAFE_REQUEST_ID = /^[A-Za-z0-9_-]{8,64}$/;
  * in log lines, so anything else (spaces, quotes, line breaks, huge strings)
  * is replaced by a fresh UUID.
  */
-export function generateRequestId(req: IncomingMessage): string {
+export function generateRequestId(req: {
+  headers: IncomingHttpHeaders;
+}): string {
   const incoming = req.headers['x-request-id'];
   if (typeof incoming === 'string' && SAFE_REQUEST_ID.test(incoming)) {
     return incoming;

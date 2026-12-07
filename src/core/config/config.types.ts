@@ -20,6 +20,9 @@ export interface Config {
   /** Stricter limit for register and resend, see @RegistrationThrottle(). */
   REGISTRATION_THROTTLE_TTL?: number;
   REGISTRATION_THROTTLE_LIMIT?: number;
+  /** Stricter limit for login, see @LoginThrottle(). */
+  LOGIN_THROTTLE_TTL?: number;
+  LOGIN_THROTTLE_LIMIT?: number;
 
   /**
    * PostgreSQL database options

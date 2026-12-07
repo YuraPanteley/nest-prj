@@ -1,3 +1,4 @@
+import fastifyCookie from '@fastify/cookie';
 import {
   FastifyAdapter,
   NestFastifyApplication,
@@ -67,6 +68,8 @@ export async function createTestApp(
   const app = moduleRef.createNestApplication<NestFastifyApplication>(
     new FastifyAdapter({ genReqId: generateRequestId }),
   );
+  // main.ts registers the same plugin; login sets cookies through it.
+  await app.register(fastifyCookie);
   configureApp(app);
 
   await app.init();

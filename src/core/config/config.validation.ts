@@ -50,6 +50,8 @@ export const configValidationSchema = Joi.object<Config>({
   THROTTLE_GLOBAL_LIMIT: Joi.number().optional().default(10),
   REGISTRATION_THROTTLE_TTL: Joi.number().optional().default(60000),
   REGISTRATION_THROTTLE_LIMIT: Joi.number().optional().default(5),
+  LOGIN_THROTTLE_TTL: Joi.number().optional().default(60000),
+  LOGIN_THROTTLE_LIMIT: Joi.number().optional().default(10),
 
   /**
    * PostgreSQL database options
