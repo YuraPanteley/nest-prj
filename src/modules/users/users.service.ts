@@ -76,6 +76,17 @@ export class UsersService {
     return this.usersRepository.findByEmail(normalizeEmail(email));
   }
 
+  /**
+   * For checking a login only: this user carries `passwordHash`. Compare it
+   * and drop it; never return it to a client or write it to a log. Normalizes
+   * the email itself. Returns the user in ANY status, the caller decides.
+   */
+  findForLogin(email: string): Promise<User | null> {
+    return this.usersRepository.findByEmailWithPasswordHash(
+      normalizeEmail(email),
+    );
+  }
+
   remove(_id: string): Promise<void> {
     throw new NotImplementedException();
   }

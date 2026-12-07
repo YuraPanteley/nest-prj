@@ -30,6 +30,18 @@ export class UsersRepository {
     return this.repository.findOneBy({ email });
   }
 
+  /**
+   * The only lookup that loads `passwordHash`, for checking a login. The
+   * column is `select: false` in the entity, so it is added explicitly.
+   */
+  findByEmailWithPasswordHash(email: string): Promise<User | null> {
+    return this.repository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.email = :email', { email })
+      .getOne();
+  }
+
   create(data: Pick<User, 'email' | 'passwordHash' | 'status'>): Promise<User> {
     return this.repository.save(this.repository.create(data));
   }

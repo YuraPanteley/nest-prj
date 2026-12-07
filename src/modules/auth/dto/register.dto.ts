@@ -6,30 +6,9 @@ import {
   Matches,
   MaxLength,
   MinLength,
-  registerDecorator,
-  ValidationOptions,
 } from 'class-validator';
 
-/** bcrypt-safe limit from the spec (6.2), checked in UTF-8 bytes. */
-const MAX_PASSWORD_BYTES = 72;
-
-function MaxBytes(max: number, options?: ValidationOptions) {
-  return (target: object, propertyName: string) => {
-    registerDecorator({
-      name: 'maxBytes',
-      target: target.constructor,
-      propertyName,
-      options: {
-        message: `${propertyName} must not exceed ${max} bytes in UTF-8`,
-        ...options,
-      },
-      validator: {
-        validate: (value: unknown) =>
-          typeof value === 'string' && Buffer.byteLength(value, 'utf8') <= max,
-      },
-    });
-  };
-}
+import { MAX_PASSWORD_BYTES, MaxBytes } from './max-bytes.decorator';
 
 export class RegisterDto {
   // Surrounding spaces are not an error: they are trimmed before validation.

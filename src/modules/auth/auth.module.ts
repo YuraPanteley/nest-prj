@@ -11,6 +11,7 @@ import { RegistrationService } from '@/modules/auth/services/registration.servic
 import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
 import { RegistrationSettings } from '@/modules/auth/entities/registration-settings.entity';
 import { LoginService } from '@/modules/auth/services/login.service';
+import { DummyPasswordHash } from '@/modules/auth/services/dummy-password-hash.service';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { LoginService } from '@/modules/auth/services/login.service';
   providers: [
     RegistrationService,
     LoginService,
+    DummyPasswordHash,
     RegistrationSecretsService,
     RegistrationSettingsRepository,
     RegistrationChallengeRepository,

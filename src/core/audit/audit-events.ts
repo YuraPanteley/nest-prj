@@ -46,6 +46,15 @@ export interface AuditEventMap {
     reason: 'unknown_or_not_pending' | 'cooldown';
   };
 
+  /**
+   * The client always gets the same neutral 401; the reason is for the log
+   * only. A known user is recorded by `userId`, an unknown email only by its
+   * irreversible `emailHash`.
+   */
+  'login.failed':
+    | { userId: string; reason: 'wrong_password' | 'not_active' }
+    | { email: string; reason: 'unknown_user' };
+
   /** The throttler guard refused the request (429). No IP, no body. */
   'request.rate_limited': { method: string; route: string };
 
