@@ -17,16 +17,29 @@ import { DummyPasswordHash } from '@/modules/auth/services/dummy-password-hash.s
 import { TokenService } from '@/modules/auth/services/token.service';
 import { RefreshService } from '@/modules/auth/services/refresh.service';
 import { AccessTokenGuard } from '@/modules/auth/guards/access-token.guard';
+import { LoginChallenge } from '@/modules/auth/entities/login-challenge.entity';
+import { LoginChallengeRepository } from '@/modules/auth/repositories/login-challenge.repository';
+import { LoginChallengeSecretsService } from '@/modules/auth/services/login-challenge-secrets.service';
+import { LoginConfirmationController } from '@/modules/auth/controllers/login-confirmation.controller';
+import { LoginConfirmationService } from '@/modules/auth/services/login-confirmation.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RegistrationSettings, RegistrationChallenge]),
+    TypeOrmModule.forFeature([
+      RegistrationSettings,
+      RegistrationChallenge,
+      LoginChallenge,
+    ]),
     UsersModule,
     MailModule,
     // No default secret: every token is signed with its own key, see TokenService.
     JwtModule.register({}),
   ],
-  controllers: [RegistrationController, SessionController],
+  controllers: [
+    RegistrationController,
+    SessionController,
+    LoginConfirmationController,
+  ],
   providers: [
     RegistrationService,
     LoginService,
@@ -37,6 +50,9 @@ import { AccessTokenGuard } from '@/modules/auth/guards/access-token.guard';
     RegistrationSettingsRepository,
     RegistrationChallengeRepository,
     AccessTokenGuard,
+    LoginConfirmationService,
+    LoginChallengeSecretsService,
+    LoginChallengeRepository,
   ],
   // A guard used with @UseGuards in another module is built there, so that module
   // must be able to inject what the guard needs: TokenService and UsersService.

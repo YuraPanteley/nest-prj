@@ -1,4 +1,3 @@
-import { NotImplementedException } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
 import { AuditLogService } from '@/core/audit/audit-log.service';
@@ -8,6 +7,7 @@ import { UsersService } from '@/modules/users/users.service';
 
 import { InvalidCredentialsException } from '../../exceptions/login.exceptions';
 import { DummyPasswordHash } from '../dummy-password-hash.service';
+import { LoginConfirmationService } from '../login-confirmation.service';
 import { LoginService } from '../login.service';
 import { TokenService } from '../token.service';
 
@@ -18,6 +18,7 @@ describe('LoginService.login', () => {
   let tokens: { signAccessToken: jest.Mock; signRefreshToken: jest.Mock };
   let settings: Record<string, unknown>;
   let audit: { log: jest.Mock };
+  let confirmation: { start: jest.Mock };
   let service: LoginService;
   let passwordHash: string;
 
@@ -28,6 +29,7 @@ describe('LoginService.login', () => {
   beforeEach(() => {
     settings = { LOGIN_EMAIL_CONFIRMATION_ENABLED: false };
     audit = { log: jest.fn() };
+    confirmation = { start: jest.fn() };
     usersService = {
       findForLogin: jest.fn().mockResolvedValue({
         id: 'u1',
@@ -46,6 +48,7 @@ describe('LoginService.login', () => {
       tokens as unknown as TokenService,
       { get: (key: string) => settings[key] } as unknown as ConfigService,
       audit as unknown as AuditLogService,
+      confirmation as unknown as LoginConfirmationService,
     );
   });
 
@@ -125,16 +128,31 @@ describe('LoginService.login', () => {
     });
   });
 
-  describe('with the email confirmation on (the second step is not built yet)', () => {
+  describe('with the email confirmation on', () => {
+    const required = {
+      confirmationRequired: true,
+      method: 'otp',
+      attemptId: 'a1',
+      expiresInSeconds: 600,
+      resendAfterSeconds: 60,
+    };
+
     it.each([true, 'true'])(
-      'refuses with 501 and makes no token, for the setting %j',
+      'starts the second step and makes no token, for the setting %j',
       async (value) => {
         settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = value;
+        confirmation.start.mockResolvedValue(required);
 
-        await expect(
-          service.login('john@example.com', PASSWORD),
-        ).rejects.toBeInstanceOf(NotImplementedException);
+        const result = await service.login('john@example.com', PASSWORD);
 
+        expect(result).toBe(required);
+        expect(confirmation.start).toHaveBeenCalledTimes(1);
+        // The user comes from the password check, without a hash.
+        expect(confirmation.start).toHaveBeenCalledWith({
+          id: 'u1',
+          email: 'john@example.com',
+          status: 'active',
+        });
         expect(tokens.signAccessToken).not.toHaveBeenCalled();
         expect(tokens.signRefreshToken).not.toHaveBeenCalled();
         // Not a success: the person is not in yet.
@@ -142,12 +160,47 @@ describe('LoginService.login', () => {
       },
     );
 
-    it('still answers 401, and not 501, to a wrong password', async () => {
+    it('passes on the refusal of the second step (for example the 60 s pause)', async () => {
+      settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = true;
+      confirmation.start.mockRejectedValue(new Error('too early'));
+
+      await expect(service.login('john@example.com', PASSWORD)).rejects.toThrow(
+        'too early',
+      );
+
+      expect(tokens.signAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 to a wrong password, before any attempt is made', async () => {
       settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = true;
 
       await expect(
         service.login('john@example.com', 'WrongPassw0rd'),
       ).rejects.toBeInstanceOf(InvalidCredentialsException);
+
+      expect(confirmation.start).not.toHaveBeenCalled();
+    });
+
+    it('answers 401 to an account that is not active, before any attempt is made', async () => {
+      settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = true;
+      usersService.findForLogin.mockResolvedValue({
+        id: 'u1',
+        email: 'john@example.com',
+        passwordHash,
+        status: UserStatus.Blocked,
+      });
+
+      await expect(
+        service.login('john@example.com', PASSWORD),
+      ).rejects.toBeInstanceOf(InvalidCredentialsException);
+
+      expect(confirmation.start).not.toHaveBeenCalled();
+    });
+
+    it('does not use the second step when the setting is off', async () => {
+      await service.login('john@example.com', PASSWORD);
+
+      expect(confirmation.start).not.toHaveBeenCalled();
     });
   });
 });

@@ -21,6 +21,7 @@ import { LoginService } from '@/modules/auth/services/login.service';
 import { RefreshService } from '@/modules/auth/services/refresh.service';
 import {
   AccountSummary,
+  ConfirmationRequired,
   ErrorBody,
 } from '@/modules/auth/types/registration.types';
 
@@ -48,6 +49,13 @@ export class SessionController {
     description: 'Logged in: both cookies are set.',
     type: AccountSummary,
   })
+  @ApiResponse({
+    status: 202,
+    description:
+      'The email confirmation is on: a code or a link was sent. No cookie ' +
+      'yet, finish with POST /auth/login/confirm/otp or /confirm/magic-link.',
+    type: ConfirmationRequired,
+  })
   @ApiResponse({ status: 400, description: 'Invalid input.', type: ErrorBody })
   @ApiResponse({
     status: 401,
@@ -58,15 +66,28 @@ export class SessionController {
   })
   @ApiResponse({
     status: 429,
-    description: 'Too many requests.',
+    description:
+      'Too many requests, or a confirmation email was sent less than 60 ' +
+      'seconds ago (retryAfterSeconds in the body).',
+    type: ErrorBody,
+  })
+  @ApiResponse({
+    status: 503,
+    description:
+      'The confirmation email could not be sent. The attempt is saved, use ' +
+      'POST /auth/login/resend.',
     type: ErrorBody,
   })
   async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) reply: FastifyReply,
-  ): Promise<AccountSummary> {
+  ): Promise<AccountSummary | ConfirmationRequired> {
     const result = await this.loginService.login(dto.email, dto.password);
 
+    if ('confirmationRequired' in result) {
+      void reply.status(HttpStatus.ACCEPTED);
+      return result;
+    }
     setAuthCookies(reply, result);
     return toAccountSummary(result.user);
   }

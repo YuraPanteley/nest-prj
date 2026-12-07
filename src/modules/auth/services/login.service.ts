@@ -1,4 +1,4 @@
-import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import * as argon2 from 'argon2';
 
 import { AuditLogService } from '@/core/audit/audit-log.service';
@@ -7,7 +7,9 @@ import { UserStatus } from '@/modules/users/user.entity';
 import { PublicUser, UsersService } from '@/modules/users/users.service';
 
 import { InvalidCredentialsException } from '../exceptions/login.exceptions';
+import type { ConfirmationRequired } from '../types/registration.types';
 import { DummyPasswordHash } from './dummy-password-hash.service';
+import { LoginConfirmationService } from './login-confirmation.service';
 import { TokenService } from './token.service';
 
 export interface LoginResult {
@@ -24,25 +26,27 @@ export class LoginService {
     private readonly tokenService: TokenService,
     private readonly config: ConfigService,
     private readonly audit: AuditLogService,
+    private readonly confirmation: LoginConfirmationService,
   ) {}
 
   /**
    * Login by email and password. With the email confirmation off, the user
    * gets both tokens at once.
    *
-   * With it on, the second step (a code or a link) is not built yet. Until it
-   * is, the login is refused (501) after the password check, and no token is
-   * made: turning the setting on must never let people in without the step.
+   * With it on, the password is only the first step: an email with a code or
+   * a link is sent and the answer is `ConfirmationRequired`. No token is made
+   * until the second step is passed (see LoginConfirmationService).
    */
-  async login(email: string, password: string): Promise<LoginResult> {
+  async login(
+    email: string,
+    password: string,
+  ): Promise<LoginResult | ConfirmationRequired> {
     const user = await this.checkCredentials(email, password);
 
     if (
       String(this.config.get('LOGIN_EMAIL_CONFIRMATION_ENABLED')) === 'true'
     ) {
-      throw new NotImplementedException(
-        'Login confirmation by email is not available yet',
-      );
+      return this.confirmation.start(user);
     }
 
     const [accessToken, refreshToken] = await Promise.all([

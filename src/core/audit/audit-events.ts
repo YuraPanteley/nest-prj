@@ -72,6 +72,42 @@ export interface AuditEventMap {
     | { email: string; reason: 'unknown_user' };
 
   /**
+   * Second step of a login (email confirmation). `source` tells whether the
+   * email came from the login itself or from resend. Never a code or a link.
+   */
+  'login.challenge_sent': {
+    userId: string;
+    attemptId: string;
+    email: string;
+    method: 'otp' | 'magic_link';
+    source: 'login' | 'resend';
+  };
+  'login.challenge_email_failed': {
+    userId: string;
+    attemptId: string;
+    email: string;
+    method: 'otp' | 'magic_link';
+    source: 'login' | 'resend';
+  };
+  /** A login came too early after the previous attempt (60 s pause). */
+  'login.challenge_rejected': { userId: string; reason: 'cooldown' };
+  /** The second step was passed; the tokens are made right after it. */
+  'login.confirmed': {
+    userId: string;
+    method: 'otp' | 'magic_link';
+    attemptId?: string;
+  };
+  'login.confirmation_failed': {
+    method: 'otp' | 'magic_link';
+    reason: 'invalid_or_expired' | 'attempts_exhausted';
+    attemptId?: string;
+  };
+  'login.resend_rejected': {
+    attemptId: string;
+    reason: 'cooldown' | 'unknown_or_closed';
+  };
+
+  /**
    * A token was refused. The client gets only a general 401; the category is
    * for the log. `userId` is set only when the signature was already proven
    * right, so it can be trusted.

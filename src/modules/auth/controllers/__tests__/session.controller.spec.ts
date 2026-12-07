@@ -120,6 +120,26 @@ describe('SessionController', () => {
     });
   });
 
+  describe('a login that needs the email confirmation', () => {
+    const required = {
+      confirmationRequired: true,
+      method: 'otp',
+      attemptId: '6f1c1a52-8d0e-4c3b-9d3e-2f6f0c2a7b11',
+      expiresInSeconds: 600,
+      resendAfterSeconds: 60,
+    };
+
+    it('answers 202 with the attempt data and sets no cookie', async () => {
+      loginService.login.mockResolvedValue(required);
+
+      const response = await post(goodBody);
+
+      expect(response.statusCode).toBe(202);
+      expect(response.json()).toEqual(required);
+      expect(response.headers['set-cookie']).toBeUndefined();
+    });
+  });
+
   describe('a refused login', () => {
     it('passes the neutral 401 on, with no cookie', async () => {
       loginService.login.mockRejectedValue(
