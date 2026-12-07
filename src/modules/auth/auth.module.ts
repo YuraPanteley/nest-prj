@@ -16,6 +16,7 @@ import { LoginService } from '@/modules/auth/services/login.service';
 import { DummyPasswordHash } from '@/modules/auth/services/dummy-password-hash.service';
 import { TokenService } from '@/modules/auth/services/token.service';
 import { RefreshService } from '@/modules/auth/services/refresh.service';
+import { AccessTokenGuard } from '@/modules/auth/guards/access-token.guard';
 
 @Module({
   imports: [
@@ -35,6 +36,10 @@ import { RefreshService } from '@/modules/auth/services/refresh.service';
     RegistrationSecretsService,
     RegistrationSettingsRepository,
     RegistrationChallengeRepository,
+    AccessTokenGuard,
   ],
+  // A guard used with @UseGuards in another module is built there, so that module
+  // must be able to inject what the guard needs: TokenService and UsersService.
+  exports: [AccessTokenGuard, TokenService, UsersModule],
 })
 export class AuthModule {}
