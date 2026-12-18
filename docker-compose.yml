@@ -25,6 +25,16 @@ services:
       - "${SMTP_PORT}:1025"
       - "8026:8025"
 
+  otel-collector:
+    image: otel/opentelemetry-collector:latest
+    container_name: mnt-otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+
 volumes:
   postgres_data:
     driver: local

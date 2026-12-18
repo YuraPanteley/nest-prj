@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { trace } from '@opentelemetry/api';
 
 import { getRequestId } from '@/core/app/request-context';
 
@@ -26,10 +27,15 @@ export class AuditLogService {
   }
 
   private write(event: AuditEvent, data: object): void {
+    // Only when telemetry is on and a span is active; otherwise undefined.
+    const spanContext = trace.getActiveSpan()?.spanContext();
     const record: Record<string, unknown> = {
       ts: new Date().toISOString(),
       // `undefined` outside of an HTTP request: JSON.stringify drops the field.
       requestId: getRequestId(),
+      // Lets an audit line be found from a trace and the other way round.
+      traceId: spanContext?.traceId,
+      spanId: spanContext?.spanId,
       event,
       ...data,
     };

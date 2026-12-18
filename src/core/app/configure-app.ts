@@ -1,5 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { trace } from '@opentelemetry/api';
 import type { FastifyInstance } from 'fastify';
 
 import { runWithRequestContext } from '@/core/app/request-context';
@@ -16,6 +17,10 @@ export function configureApp(app: INestApplication): void {
   fastify.addHook('onRequest', (request, reply, done) => {
     // The client (or support) can quote this id to find the audit records.
     void reply.header('x-request-id', request.id);
+    // Our own id as an attribute of the trace (traceparent stays the real
+    // trace context). No-op when telemetry is off. The id is already
+    // validated in generateRequestId.
+    trace.getActiveSpan()?.setAttribute('request.id', request.id);
     runWithRequestContext({ requestId: request.id }, done);
   });
 

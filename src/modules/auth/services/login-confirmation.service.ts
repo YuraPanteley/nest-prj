@@ -3,10 +3,12 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import { Transactional } from 'typeorm-transactional';
 
 import { AuditLogService } from '@/core/audit/audit-log.service';
 import { ConfigService } from '@/core/config/config.service';
+import { loginChallengeEmails, tracer } from '@/core/telemetry/telemetry';
 import { MailService } from '@/core/mail/mail.service';
 import { UserStatus } from '@/modules/users/user.entity';
 import { type PublicUser, UsersService } from '@/modules/users/users.service';
@@ -329,14 +331,25 @@ export class LoginConfirmationService {
       `It is valid for ${CHALLENGE_TTL_MINUTES} minutes. If this was not you, ignore this email.`,
     );
 
+    // A span around the external call: the time spent on the mail server.
+    // Only safe attributes: method and source, never the address or the secret.
+    const span = tracer.startSpan('login_challenge.send_email', {
+      attributes: { 'auth.method': method, 'auth.source': source },
+    });
     try {
-      await this.mailService.send({
-        to: email,
-        subject: 'Confirm your login',
-        text: lines.join('\n\n'),
-      });
+      await context.with(trace.setSpan(context.active(), span), () =>
+        this.mailService.send({
+          to: email,
+          subject: 'Confirm your login',
+          text: lines.join('\n\n'),
+        }),
+      );
+      loginChallengeEmails.add(1, { method, source, result: 'sent' });
       this.audit.log('login.challenge_sent', auditData);
     } catch (error) {
+      span.recordException(error as Error);
+      span.setStatus({ code: SpanStatusCode.ERROR });
+      loginChallengeEmails.add(1, { method, source, result: 'failed' });
       // The attempt is already saved; resend can deliver again.
       this.audit.log('login.challenge_email_failed', auditData);
       this.logger.error(
@@ -346,6 +359,9 @@ export class LoginConfirmationService {
       throw new ServiceUnavailableException(
         'Confirmation email could not be sent, try resend later',
       );
+    } finally {
+      // Always ended, even on an error: an open span breaks the trace.
+      span.end();
     }
   }
 }

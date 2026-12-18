@@ -14,6 +14,7 @@ import { AppModule } from './core/app/app.module';
 import { configureApp } from './core/app/configure-app';
 import { generateRequestId } from './core/app/request-id';
 import { ConfigService } from '@/core/config/config.service';
+import { otelSdk } from './instrumentation';
 
 async function bootstrap() {
   initializeTransactionalContext({ storageDriver: StorageDriver.AUTO });
@@ -48,6 +49,26 @@ async function bootstrap() {
   const port = configService.get('PORT');
 
   await app.listen(port);
+
+  // Stop Nest first (finish requests, close DB), then flush the last
+  // telemetry batch. We handle the signals ourselves instead of
+  // enableShutdownHooks(), to control this order.
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      void shutdown(app);
+    });
+  }
+}
+
+async function shutdown(app: NestFastifyApplication) {
+  try {
+    await app.close();
+    await otelSdk?.shutdown();
+    process.exit(0);
+  } catch (error) {
+    console.error('Shutdown failed', error);
+    process.exit(1);
+  }
 }
 
 void bootstrap();
