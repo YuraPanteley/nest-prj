@@ -11,7 +11,7 @@ const PASSWORD = 'Passw0rdX';
 /** The one answer a client gets for every refused login. */
 const NEUTRAL_LOGIN_401 = {
   error: {
-    code: 'AUTH_INVALID_CREDENTIALS',
+    code: 'INVALID_CREDENTIALS',
     message: 'Invalid email or password',
   },
   meta: { requestId: expect.any(String) as string },
@@ -19,7 +19,7 @@ const NEUTRAL_LOGIN_401 = {
 
 /** The one answer a client gets for every refused token. */
 const GENERAL_TOKEN_401 = {
-  error: { code: 'AUTH_INVALID_TOKEN', message: 'Invalid or missing token' },
+  error: { code: 'INVALID_TOKEN', message: 'Invalid or missing token' },
   meta: { requestId: expect.any(String) as string },
 };
 

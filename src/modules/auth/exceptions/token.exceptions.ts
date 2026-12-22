@@ -1,11 +1,11 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 
 import {
   Auditable,
   AuditRecord,
   JwtRejectionReason,
 } from '@/core/audit/audit-events';
-import { BusinessError } from '@/core/errors/business-error';
+import { ApiException } from '@/core/errors/api-exception';
 import { ErrorCode } from '@/core/errors/error-code';
 
 /** The only thing a client ever learns about a refused token. */
@@ -18,17 +18,12 @@ export const INVALID_TOKEN = 'Invalid or missing token';
  * the audit log only, written by the global AuditExceptionFilter. Nothing
  * here may hold the token itself.
  */
-export class InvalidTokenException
-  extends UnauthorizedException
-  implements Auditable, BusinessError
-{
-  readonly errorCode = ErrorCode.InvalidToken;
-
+export class InvalidTokenException extends ApiException implements Auditable {
   constructor(
     private readonly reason: JwtRejectionReason,
     private readonly userId?: string,
   ) {
-    super(INVALID_TOKEN);
+    super(ErrorCode.InvalidToken, HttpStatus.UNAUTHORIZED, INVALID_TOKEN);
   }
 
   toAuditRecord(): AuditRecord {

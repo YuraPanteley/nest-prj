@@ -1,12 +1,7 @@
-import {
-  BadRequestException,
-  HttpException,
-  HttpStatus,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 
 import { Auditable, AuditRecord } from '@/core/audit/audit-events';
-import { BusinessError } from '@/core/errors/business-error';
+import { ApiException } from '@/core/errors/api-exception';
 import { ErrorCode } from '@/core/errors/error-code';
 
 /**
@@ -18,13 +13,15 @@ import { ErrorCode } from '@/core/errors/error-code';
 export const INVALID_CONFIRMATION = 'Invalid or expired confirmation';
 
 export class RegistrationUnavailableException
-  extends ServiceUnavailableException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.RegistrationUnavailable;
-
   constructor(private readonly email: string) {
-    super('Registration is temporarily unavailable');
+    super(
+      ErrorCode.RegistrationUnavailable,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'Registration is temporarily unavailable',
+    );
   }
 
   toAuditRecord(): AuditRecord {
@@ -37,16 +34,18 @@ export class RegistrationUnavailableException
 
 /** Unknown, used or expired token or code, or an unknown attempt. */
 export class InvalidConfirmationException
-  extends BadRequestException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.ConfirmationInvalid;
-
   constructor(
     private readonly method: 'otp' | 'magic_link',
     private readonly attemptId?: string,
   ) {
-    super(INVALID_CONFIRMATION);
+    super(
+      ErrorCode.InvalidConfirmation,
+      HttpStatus.BAD_REQUEST,
+      INVALID_CONFIRMATION,
+    );
   }
 
   toAuditRecord(): AuditRecord {
@@ -62,15 +61,14 @@ export class InvalidConfirmationException
 }
 
 export class AttemptsExhaustedException
-  extends HttpException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.ConfirmationAttemptsExhausted;
-
   constructor(private readonly attemptId: string) {
     super(
-      'Too many wrong codes, request a new one',
+      ErrorCode.AttemptsExhausted,
       HttpStatus.TOO_MANY_REQUESTS,
+      'Too many wrong codes, request a new one',
     );
   }
 
@@ -87,14 +85,13 @@ export class AttemptsExhaustedException
 }
 
 /** No pending user for this email (unknown, active, blocked, ...). */
-export class ResendUnknownException
-  extends BadRequestException
-  implements Auditable, BusinessError
-{
-  readonly errorCode = ErrorCode.ResendUnknown;
-
+export class ResendUnknownException extends ApiException implements Auditable {
   constructor(private readonly email: string) {
-    super(INVALID_CONFIRMATION);
+    super(
+      ErrorCode.InvalidConfirmation,
+      HttpStatus.BAD_REQUEST,
+      INVALID_CONFIRMATION,
+    );
   }
 
   toAuditRecord(): AuditRecord {
@@ -105,23 +102,17 @@ export class ResendUnknownException
   }
 }
 
-export class ResendTooEarlyException
-  extends HttpException
-  implements Auditable, BusinessError
-{
-  readonly errorCode = ErrorCode.ResendTooEarly;
-
-  readonly errorDetails: { cooldownSeconds: number };
-
+export class ResendTooEarlyException extends ApiException implements Auditable {
   constructor(
     private readonly email: string,
     cooldownSeconds: number,
   ) {
     super(
-      `Resend is available once per ${cooldownSeconds} seconds`,
+      ErrorCode.ResendCooldown,
       HttpStatus.TOO_MANY_REQUESTS,
+      `Resend is available once per ${cooldownSeconds} seconds`,
+      { details: { cooldownSeconds } },
     );
-    this.errorDetails = { cooldownSeconds };
   }
 
   toAuditRecord(): AuditRecord {
@@ -133,13 +124,12 @@ export class ResendTooEarlyException
 }
 
 /** The account is saved, but the email did not go out: use resend. */
-export class ConfirmationEmailNotSentException
-  extends ServiceUnavailableException
-  implements BusinessError
-{
-  readonly errorCode = ErrorCode.ConfirmationEmailNotSent;
-
+export class ConfirmationEmailNotSentException extends ApiException {
   constructor() {
-    super('Confirmation email could not be sent, try resend later');
+    super(
+      ErrorCode.EmailSendFailed,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'Confirmation email could not be sent, try resend later',
+    );
   }
 }

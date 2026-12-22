@@ -1,11 +1,11 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 
 import {
   Auditable,
   AuditEventMap,
   AuditRecord,
 } from '@/core/audit/audit-events';
-import { BusinessError } from '@/core/errors/business-error';
+import { ApiException } from '@/core/errors/api-exception';
 import { ErrorCode } from '@/core/errors/error-code';
 
 /** The only thing a client ever learns about a refused login. */
@@ -19,13 +19,15 @@ export const INVALID_CREDENTIALS = 'Invalid email or password';
  * password or a hash.
  */
 export class InvalidCredentialsException
-  extends UnauthorizedException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.InvalidCredentials;
-
   constructor(private readonly failure: AuditEventMap['login.failed']) {
-    super(INVALID_CREDENTIALS);
+    super(
+      ErrorCode.InvalidCredentials,
+      HttpStatus.UNAUTHORIZED,
+      INVALID_CREDENTIALS,
+    );
   }
 
   toAuditRecord(): AuditRecord {

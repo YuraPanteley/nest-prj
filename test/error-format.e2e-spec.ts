@@ -80,7 +80,8 @@ describe('API response format (e2e)', () => {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toEqual({
         error: {
-          code: 'REGISTRATION_EMAIL_TAKEN',
+          code: 'USER_ALREADY_EXISTS',
+          field: 'email',
           message: 'User with this email already exists',
         },
         meta: { requestId: expect.any(String) as string },
@@ -97,7 +98,11 @@ describe('API response format (e2e)', () => {
       const error = errorOf(response);
       expect(error.code).toBe('VALIDATION_FAILED');
       expect(error.details?.issues).toEqual([
-        { field: 'email', messages: [expect.any(String)] },
+        {
+          code: 'isEmail',
+          field: 'email',
+          message: expect.any(String) as string,
+        },
       ]);
     });
 
@@ -138,7 +143,7 @@ describe('API response format (e2e)', () => {
         'error',
         'meta',
       ]);
-      expect(errorOf(response).code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(errorOf(response).code).toBe('INVALID_CREDENTIALS');
     });
   });
 

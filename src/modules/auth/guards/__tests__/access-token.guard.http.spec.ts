@@ -73,7 +73,6 @@ describe('AccessTokenGuard over HTTP', () => {
   const GENERAL_401 = {
     statusCode: 401,
     message: 'Invalid or missing token',
-    error: 'Unauthorized',
   };
 
   it('answers 200 with the user id for a good cookie of an active user', async () => {

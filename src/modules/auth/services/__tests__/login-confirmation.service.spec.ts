@@ -1,5 +1,3 @@
-import { ServiceUnavailableException } from '@nestjs/common';
-
 import { AuditRecord } from '@/core/audit/audit-events';
 import { AuditLogService } from '@/core/audit/audit-log.service';
 import { ConfigService } from '@/core/config/config.service';
@@ -11,6 +9,7 @@ import { InvalidCredentialsException } from '../../exceptions/login.exceptions';
 import {
   InvalidLoginConfirmationException,
   LoginAttemptsExhaustedException,
+  LoginEmailNotSentException,
   LoginCooldownException,
   LoginResendTooEarlyException,
   LoginResendUnknownException,
@@ -343,7 +342,7 @@ describe('LoginConfirmationService', () => {
 
       it('answers 503 and keeps the attempt (it was committed first)', async () => {
         await expect(service.start(user)).rejects.toBeInstanceOf(
-          ServiceUnavailableException,
+          LoginEmailNotSentException,
         );
 
         expect(challenges.create).toHaveBeenCalledTimes(1);
@@ -752,7 +751,7 @@ describe('LoginConfirmationService', () => {
       mail.send.mockRejectedValue(new Error('smtp down'));
 
       await expect(service.resend('a1')).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+        LoginEmailNotSentException,
       );
 
       expect(challenges.reissue).toHaveBeenCalledTimes(1);

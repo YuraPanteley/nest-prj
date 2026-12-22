@@ -169,7 +169,7 @@ describe('Login email confirmation by code (e2e)', () => {
 
       expect(response.statusCode).toBe(429);
       const error = errorOf(response);
-      expect(error.code).toBe('LOGIN_CHALLENGE_COOLDOWN');
+      expect(error.code).toBe('LOGIN_COOLDOWN');
       const seconds = error.details?.retryAfterSeconds as number;
       expect(seconds).toBeGreaterThan(0);
       expect(seconds).toBeLessThanOrEqual(60);
@@ -279,7 +279,7 @@ describe('Login email confirmation by code (e2e)', () => {
 
       expect(response.statusCode).toBe(400);
       expect(errorOf(response)).toEqual({
-        code: 'LOGIN_CONFIRMATION_INVALID',
+        code: 'INVALID_CONFIRMATION',
         message: 'Invalid or expired confirmation',
       });
       hasNoAuthCookies(response);
@@ -296,7 +296,7 @@ describe('Login email confirmation by code (e2e)', () => {
 
       expect(response.statusCode).toBe(400);
       expect(errorOf(response)).toEqual({
-        code: 'LOGIN_CONFIRMATION_INVALID',
+        code: 'INVALID_CONFIRMATION',
         message: 'Invalid or expired confirmation',
       });
     });
@@ -391,7 +391,7 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await resend(attemptId);
 
       expect(response.statusCode).toBe(429);
-      expect(errorOf(response).code).toBe('LOGIN_RESEND_TOO_EARLY');
+      expect(errorOf(response).code).toBe('RESEND_COOLDOWN');
       expect(
         errorOf(response).details?.retryAfterSeconds as number,
       ).toBeGreaterThan(0);

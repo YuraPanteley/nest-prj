@@ -248,11 +248,8 @@ describe('TokenService verification', () => {
         const { exception } = await refusalOf(service.verifyAccessToken(token));
 
         expect(exception.getStatus()).toBe(401);
-        expect(exception.getResponse()).toEqual({
-          statusCode: 401,
-          message: INVALID_TOKEN,
-          error: 'Unauthorized',
-        });
+        expect(exception.getResponse()).toBe(INVALID_TOKEN);
+        expect(exception.errorCode).toBe('INVALID_TOKEN');
       }
     });
 

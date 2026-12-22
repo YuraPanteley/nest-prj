@@ -16,11 +16,8 @@ describe('InvalidCredentialsException', () => {
     const exception = new InvalidCredentialsException(failure);
 
     expect(exception.getStatus()).toBe(401);
-    expect(exception.getResponse()).toEqual({
-      statusCode: 401,
-      message: INVALID_CREDENTIALS,
-      error: 'Unauthorized',
-    });
+    expect(exception.getResponse()).toBe(INVALID_CREDENTIALS);
+    expect(exception.errorCode).toBe('INVALID_CREDENTIALS');
   });
 
   it('never puts the reason, the user id or the email into the response', () => {

@@ -1,4 +1,4 @@
-import { Logger, ServiceUnavailableException } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
 import { AuditLogService } from '@/core/audit/audit-log.service';
@@ -13,6 +13,7 @@ import { RegistrationSettingsRepository } from '@/modules/auth/repositories/regi
 import { ChallengeConsumedReason } from '@/modules/auth/entities/registration-challenge.entity';
 import {
   AttemptsExhaustedException,
+  ConfirmationEmailNotSentException,
   InvalidConfirmationException,
   ResendTooEarlyException,
   ResendUnknownException,
@@ -191,7 +192,7 @@ describe('RegistrationService', () => {
 
       await expect(
         service.register({ email: 'john@example.com', password: 'Passw0rdX' }),
-      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      ).rejects.toBeInstanceOf(ConfirmationEmailNotSentException);
 
       // Both were created before the send, nothing rolls them back.
       expect(usersService.create).toHaveBeenCalledTimes(1);
@@ -501,7 +502,7 @@ describe('RegistrationService', () => {
       jest.spyOn(Logger.prototype, 'error').mockImplementation();
 
       await expect(service.resend(dto)).rejects.toBeInstanceOf(
-        ServiceUnavailableException,
+        ConfirmationEmailNotSentException,
       );
 
       expect(challengeRepository.reissue).toHaveBeenCalledTimes(1);

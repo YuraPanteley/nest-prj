@@ -4,6 +4,10 @@
  * A client switches on the code, never on `message` (the text may change or
  * be translated). A code is part of the public contract: do not rename or
  * reuse one, add a new one instead.
+ *
+ * One code = one meaning for the client, whichever route it comes from: the
+ * same `INVALID_CONFIRMATION` answers a wrong code of a registration and of
+ * a login.
  */
 export enum ErrorCode {
   // General: taken from the HTTP status when nothing more precise is known.
@@ -18,23 +22,18 @@ export enum ErrorCode {
   InternalError = 'INTERNAL_ERROR',
 
   // Login and tokens.
-  InvalidCredentials = 'AUTH_INVALID_CREDENTIALS',
-  InvalidToken = 'AUTH_INVALID_TOKEN',
+  InvalidCredentials = 'INVALID_CREDENTIALS',
+  InvalidToken = 'INVALID_TOKEN',
+  /** The password was right, but an email was sent less than 60 s ago. */
+  LoginCooldown = 'LOGIN_COOLDOWN',
 
-  // Login confirmation (the second step of a login).
-  LoginConfirmationInvalid = 'LOGIN_CONFIRMATION_INVALID',
-  LoginAttemptsExhausted = 'LOGIN_CONFIRMATION_ATTEMPTS_EXHAUSTED',
-  LoginCooldown = 'LOGIN_CHALLENGE_COOLDOWN',
-  LoginResendTooEarly = 'LOGIN_RESEND_TOO_EARLY',
-  LoginResendUnknown = 'LOGIN_RESEND_UNKNOWN',
-  LoginEmailNotSent = 'LOGIN_CONFIRMATION_EMAIL_NOT_SENT',
-
-  // Registration and its email confirmation.
-  EmailTaken = 'REGISTRATION_EMAIL_TAKEN',
+  // Registration.
+  UserAlreadyExists = 'USER_ALREADY_EXISTS',
   RegistrationUnavailable = 'REGISTRATION_UNAVAILABLE',
-  ConfirmationInvalid = 'REGISTRATION_CONFIRMATION_INVALID',
-  ConfirmationAttemptsExhausted = 'REGISTRATION_CONFIRMATION_ATTEMPTS_EXHAUSTED',
-  ResendUnknown = 'REGISTRATION_RESEND_UNKNOWN',
-  ResendTooEarly = 'REGISTRATION_RESEND_TOO_EARLY',
-  ConfirmationEmailNotSent = 'REGISTRATION_CONFIRMATION_EMAIL_NOT_SENT',
+
+  // Confirmation by email: registration and login share these.
+  InvalidConfirmation = 'INVALID_CONFIRMATION',
+  AttemptsExhausted = 'ATTEMPTS_EXHAUSTED',
+  ResendCooldown = 'RESEND_COOLDOWN',
+  EmailSendFailed = 'EMAIL_SEND_FAILED',
 }

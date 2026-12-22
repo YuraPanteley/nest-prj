@@ -155,7 +155,6 @@ describe('SessionController', () => {
       expect(response.json()).toEqual({
         statusCode: 401,
         message: 'Invalid email or password',
-        error: 'Unauthorized',
       });
       expect(response.headers['set-cookie']).toBeUndefined();
     });
@@ -247,7 +246,6 @@ describe('SessionController', () => {
       expect(response.json()).toEqual({
         statusCode: 401,
         message: 'Invalid or missing token',
-        error: 'Unauthorized',
       });
       expect(response.headers['set-cookie']).toBeUndefined();
     });

@@ -90,8 +90,16 @@ describe('toErrorResponse', () => {
       message: 'Request validation failed',
       details: {
         issues: [
-          { field: 'email', messages: ['email must be an email'] },
-          { field: 'address.street', messages: ['street must be a string'] },
+          {
+            code: 'isEmail',
+            field: 'email',
+            message: 'email must be an email',
+          },
+          {
+            code: 'isString',
+            field: 'address.street',
+            message: 'street must be a string',
+          },
         ],
       },
     });

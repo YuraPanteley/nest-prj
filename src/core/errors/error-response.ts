@@ -1,8 +1,6 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ThrottlerException } from '@nestjs/throttler';
 
-import { RequestValidationException } from '@/core/validation/request-validation.exception';
-
 import { isBusinessError } from './business-error';
 import { ErrorCode } from './error-code';
 
@@ -15,6 +13,8 @@ export interface ResponseMeta {
 export interface ErrorResponseBody {
   error: {
     code: ErrorCode;
+    /** The request field the error is about, when there is one. */
+    field?: string;
     message: string;
     details?: Record<string, unknown>;
   };
@@ -59,20 +59,6 @@ export function toErrorResponse(
 ): ErrorResponse {
   const meta: ResponseMeta = { requestId };
 
-  if (exception instanceof RequestValidationException) {
-    return {
-      status: HttpStatus.BAD_REQUEST,
-      body: {
-        error: {
-          code: ErrorCode.ValidationFailed,
-          message: 'Request validation failed',
-          details: { issues: exception.issues },
-        },
-        meta,
-      },
-    };
-  }
-
   if (exception instanceof HttpException) {
     const status = exception.getStatus();
     const { message, details } = describe(exception);
@@ -84,6 +70,7 @@ export function toErrorResponse(
     const businessDetails = isBusinessError(exception)
       ? exception.errorDetails
       : undefined;
+    const field = isBusinessError(exception) ? exception.errorField : undefined;
     const merged = { ...details, ...businessDetails };
 
     return {
@@ -91,6 +78,7 @@ export function toErrorResponse(
       body: {
         error: {
           code,
+          ...(field ? { field } : {}),
           message,
           ...(Object.keys(merged).length > 0 ? { details: merged } : {}),
         },

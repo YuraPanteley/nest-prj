@@ -112,7 +112,6 @@ describe('LoginConfirmationController', () => {
       expect(response.json()).toEqual({
         statusCode: 400,
         message: 'Invalid or expired confirmation',
-        error: 'Bad Request',
       });
       expect(response.headers['set-cookie']).toBeUndefined();
     });

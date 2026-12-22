@@ -1,28 +1,39 @@
-import { BadRequestException } from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 import type { ValidationError } from 'class-validator';
 
+import { ApiException } from '@/core/errors/api-exception';
+import { ErrorCode } from '@/core/errors/error-code';
+
 /**
- * Thrown by ValidationPipe (see `exceptionFactory` in main.ts). The client
- * gets the same 400 as before: `message` is the list of constraint texts.
- * `fields` holds only the NAMES of the invalid fields (nested ones as
- * `address.street`), never a submitted value; the audit filter logs them.
- * `issues` adds the constraint texts per field: this is what the client gets
- * in `error.details.issues`.
+ * Thrown by ValidationPipe (see `exceptionFactory` in configure-app.ts).
+ * The client gets VALIDATION_FAILED with `error.details.issues`: one
+ * `{ code, field, message }` per broken rule, where `code` is the name of
+ * the rule (`isEmail`, `minLength`, ...) and `field` is the name of the
+ * field (nested ones as `address.street`). A submitted VALUE is never in it.
+ * `fields` holds only the names, for the audit filter.
  */
-export class RequestValidationException extends BadRequestException {
+export class RequestValidationException extends ApiException {
   readonly fields: string[];
   readonly issues: ValidationIssue[];
 
   constructor(errors: ValidationError[]) {
-    super(collectMessages(errors));
-    this.fields = [...new Set(collectFields(errors))];
-    this.issues = collectIssues(errors);
+    const issues = collectIssues(errors);
+    super(
+      ErrorCode.ValidationFailed,
+      HttpStatus.BAD_REQUEST,
+      'Request validation failed',
+      { details: { issues } },
+    );
+    this.issues = issues;
+    this.fields = [...new Set(issues.map((issue) => issue.field))];
   }
 }
 
 export interface ValidationIssue {
+  /** The name of the broken rule, e.g. `isEmail`. */
+  code: string;
   field: string;
-  messages: string[];
+  message: string;
 }
 
 export function createRequestValidationException(
@@ -31,30 +42,15 @@ export function createRequestValidationException(
   return new RequestValidationException(errors);
 }
 
-function collectMessages(errors: ValidationError[]): string[] {
-  return errors.flatMap((error) => [
-    ...Object.values(error.constraints ?? {}),
-    ...collectMessages(error.children ?? []),
-  ]);
-}
-
-function collectFields(errors: ValidationError[], prefix = ''): string[] {
-  return errors.flatMap((error) => {
-    const name = `${prefix}${error.property}`;
-    const own = error.constraints ? [name] : [];
-    return [...own, ...collectFields(error.children ?? [], `${name}.`)];
-  });
-}
-
 function collectIssues(
   errors: ValidationError[],
   prefix = '',
 ): ValidationIssue[] {
   return errors.flatMap((error) => {
     const field = `${prefix}${error.property}`;
-    const own = error.constraints
-      ? [{ field, messages: Object.values(error.constraints) }]
-      : [];
+    const own = Object.entries(error.constraints ?? {}).map(
+      ([code, message]) => ({ code, field, message }),
+    );
     return [...own, ...collectIssues(error.children ?? [], `${field}.`)];
   });
 }

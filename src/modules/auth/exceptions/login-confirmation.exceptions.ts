@@ -1,12 +1,7 @@
-import {
-  BadRequestException,
-  HttpException,
-  HttpStatus,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { HttpStatus } from '@nestjs/common';
 
 import { Auditable, AuditRecord } from '@/core/audit/audit-events';
-import { BusinessError } from '@/core/errors/business-error';
+import { ApiException } from '@/core/errors/api-exception';
 import { ErrorCode } from '@/core/errors/error-code';
 
 import { INVALID_CONFIRMATION } from './registration.exceptions';
@@ -22,16 +17,18 @@ import { INVALID_CONFIRMATION } from './registration.exceptions';
  * user who may no longer sign in. One answer for all of them.
  */
 export class InvalidLoginConfirmationException
-  extends BadRequestException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.LoginConfirmationInvalid;
-
   constructor(
     private readonly method: 'otp' | 'magic_link',
     private readonly attemptId?: string,
   ) {
-    super(INVALID_CONFIRMATION);
+    super(
+      ErrorCode.InvalidConfirmation,
+      HttpStatus.BAD_REQUEST,
+      INVALID_CONFIRMATION,
+    );
   }
 
   toAuditRecord(): AuditRecord {
@@ -47,15 +44,14 @@ export class InvalidLoginConfirmationException
 }
 
 export class LoginAttemptsExhaustedException
-  extends HttpException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.LoginAttemptsExhausted;
-
   constructor(private readonly attemptId: string) {
     super(
-      'Too many wrong codes, log in again to get a new one',
+      ErrorCode.AttemptsExhausted,
       HttpStatus.TOO_MANY_REQUESTS,
+      'Too many wrong codes, log in again to get a new one',
     );
   }
 
@@ -72,23 +68,17 @@ export class LoginAttemptsExhaustedException
 }
 
 /** The password was right, but the last email was sent less than 60 s ago. */
-export class LoginCooldownException
-  extends HttpException
-  implements Auditable, BusinessError
-{
-  readonly errorCode = ErrorCode.LoginCooldown;
-
-  readonly errorDetails: { retryAfterSeconds: number };
-
+export class LoginCooldownException extends ApiException implements Auditable {
   constructor(
     private readonly userId: string,
     retryAfterSeconds: number,
   ) {
     super(
-      `A confirmation email was sent just now, try again in ${retryAfterSeconds} seconds`,
+      ErrorCode.LoginCooldown,
       HttpStatus.TOO_MANY_REQUESTS,
+      `A confirmation email was sent just now, try again in ${retryAfterSeconds} seconds`,
+      { details: { retryAfterSeconds } },
     );
-    this.errorDetails = { retryAfterSeconds };
   }
 
   toAuditRecord(): AuditRecord {
@@ -100,22 +90,19 @@ export class LoginCooldownException
 }
 
 export class LoginResendTooEarlyException
-  extends HttpException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.LoginResendTooEarly;
-
-  readonly errorDetails: { retryAfterSeconds: number };
-
   constructor(
     private readonly attemptId: string,
     retryAfterSeconds: number,
   ) {
     super(
-      `Resend is available in ${retryAfterSeconds} seconds`,
+      ErrorCode.ResendCooldown,
       HttpStatus.TOO_MANY_REQUESTS,
+      `Resend is available in ${retryAfterSeconds} seconds`,
+      { details: { retryAfterSeconds } },
     );
-    this.errorDetails = { retryAfterSeconds };
   }
 
   toAuditRecord(): AuditRecord {
@@ -128,13 +115,15 @@ export class LoginResendTooEarlyException
 
 /** Unknown or closed attempt, or a user who may no longer sign in. */
 export class LoginResendUnknownException
-  extends BadRequestException
-  implements Auditable, BusinessError
+  extends ApiException
+  implements Auditable
 {
-  readonly errorCode = ErrorCode.LoginResendUnknown;
-
   constructor(private readonly attemptId: string) {
-    super(INVALID_CONFIRMATION);
+    super(
+      ErrorCode.InvalidConfirmation,
+      HttpStatus.BAD_REQUEST,
+      INVALID_CONFIRMATION,
+    );
   }
 
   toAuditRecord(): AuditRecord {
@@ -146,13 +135,12 @@ export class LoginResendUnknownException
 }
 
 /** The attempt is saved, but the email did not go out: use resend. */
-export class LoginEmailNotSentException
-  extends ServiceUnavailableException
-  implements BusinessError
-{
-  readonly errorCode = ErrorCode.LoginEmailNotSent;
-
+export class LoginEmailNotSentException extends ApiException {
   constructor() {
-    super('Confirmation email could not be sent, try resend later');
+    super(
+      ErrorCode.EmailSendFailed,
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'Confirmation email could not be sent, try resend later',
+    );
   }
 }

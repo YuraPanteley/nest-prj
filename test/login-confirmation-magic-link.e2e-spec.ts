@@ -155,7 +155,7 @@ describe('Login email confirmation by link (e2e)', () => {
 
     expect(response.statusCode).toBe(400);
     expect(errorOf(response)).toEqual({
-      code: 'LOGIN_CONFIRMATION_INVALID',
+      code: 'INVALID_CONFIRMATION',
       message: 'Invalid or expired confirmation',
     });
   });
