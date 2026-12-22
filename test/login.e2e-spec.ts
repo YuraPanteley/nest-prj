@@ -3,22 +3,24 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { createTestApp } from './helpers/create-test-app';
+import { dataOf } from './helpers/response';
 
 const EMAIL = 'john@example.com';
 const PASSWORD = 'Passw0rdX';
 
 /** The one answer a client gets for every refused login. */
 const NEUTRAL_LOGIN_401 = {
-  statusCode: 401,
-  message: 'Invalid email or password',
-  error: 'Unauthorized',
+  error: {
+    code: 'AUTH_INVALID_CREDENTIALS',
+    message: 'Invalid email or password',
+  },
+  meta: { requestId: expect.any(String) as string },
 };
 
 /** The one answer a client gets for every refused token. */
 const GENERAL_TOKEN_401 = {
-  statusCode: 401,
-  message: 'Invalid or missing token',
-  error: 'Unauthorized',
+  error: { code: 'AUTH_INVALID_TOKEN', message: 'Invalid or missing token' },
+  meta: { requestId: expect.any(String) as string },
 };
 
 interface Cookie {
@@ -118,7 +120,7 @@ describe('Login, refresh and logout (e2e)', () => {
       body: { email, password: PASSWORD },
     });
     expect(response.statusCode).toBe(201);
-    return response.json<{ id: string }>().id;
+    return dataOf<{ id: string }>(response).id;
   }
 
   /** Registers a user that waits for its confirmation: status `pending`. */
@@ -181,7 +183,7 @@ describe('Login, refresh and logout (e2e)', () => {
       const response = await login();
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ id, email: EMAIL, status: 'active' });
+      expect(dataOf(response)).toEqual({ id, email: EMAIL, status: 'active' });
 
       const cookies = cookiesOf(response);
       expect([...cookies.keys()].sort()).toEqual([
@@ -223,7 +225,7 @@ describe('Login, refresh and logout (e2e)', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toMatchObject({ email: EMAIL });
+      expect(dataOf(response)).toMatchObject({ email: EMAIL });
     });
 
     it('answers every request with an x-request-id, and keeps a safe one sent by the client', async () => {
@@ -333,7 +335,7 @@ describe('Login, refresh and logout (e2e)', () => {
       const response = await refresh({ refresh_token: refreshToken });
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toEqual({ id, email: EMAIL, status: 'active' });
+      expect(dataOf(response)).toEqual({ id, email: EMAIL, status: 'active' });
       const cookies = cookiesOf(response);
       expect([...cookies.keys()].sort()).toEqual([
         'access_token',

@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 
 import { Auditable, AuditRecord } from '@/core/audit/audit-events';
+import { BusinessError } from '@/core/errors/business-error';
+import { ErrorCode } from '@/core/errors/error-code';
 
 /**
  * Exceptions of the registration flow. They only carry context; the global
@@ -17,8 +19,10 @@ export const INVALID_CONFIRMATION = 'Invalid or expired confirmation';
 
 export class RegistrationUnavailableException
   extends ServiceUnavailableException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.RegistrationUnavailable;
+
   constructor(private readonly email: string) {
     super('Registration is temporarily unavailable');
   }
@@ -34,8 +38,10 @@ export class RegistrationUnavailableException
 /** Unknown, used or expired token or code, or an unknown attempt. */
 export class InvalidConfirmationException
   extends BadRequestException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.ConfirmationInvalid;
+
   constructor(
     private readonly method: 'otp' | 'magic_link',
     private readonly attemptId?: string,
@@ -57,8 +63,10 @@ export class InvalidConfirmationException
 
 export class AttemptsExhaustedException
   extends HttpException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.ConfirmationAttemptsExhausted;
+
   constructor(private readonly attemptId: string) {
     super(
       'Too many wrong codes, request a new one',
@@ -81,8 +89,10 @@ export class AttemptsExhaustedException
 /** No pending user for this email (unknown, active, blocked, ...). */
 export class ResendUnknownException
   extends BadRequestException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.ResendUnknown;
+
   constructor(private readonly email: string) {
     super(INVALID_CONFIRMATION);
   }
@@ -97,8 +107,12 @@ export class ResendUnknownException
 
 export class ResendTooEarlyException
   extends HttpException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.ResendTooEarly;
+
+  readonly errorDetails: { cooldownSeconds: number };
+
   constructor(
     private readonly email: string,
     cooldownSeconds: number,
@@ -107,6 +121,7 @@ export class ResendTooEarlyException
       `Resend is available once per ${cooldownSeconds} seconds`,
       HttpStatus.TOO_MANY_REQUESTS,
     );
+    this.errorDetails = { cooldownSeconds };
   }
 
   toAuditRecord(): AuditRecord {
@@ -114,5 +129,17 @@ export class ResendTooEarlyException
       event: 'resend.rejected',
       data: { email: this.email, reason: 'cooldown' },
     };
+  }
+}
+
+/** The account is saved, but the email did not go out: use resend. */
+export class ConfirmationEmailNotSentException
+  extends ServiceUnavailableException
+  implements BusinessError
+{
+  readonly errorCode = ErrorCode.ConfirmationEmailNotSent;
+
+  constructor() {
+    super('Confirmation email could not be sent, try resend later');
   }
 }

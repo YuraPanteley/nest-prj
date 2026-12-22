@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { createTestApp, SentMail } from './helpers/create-test-app';
+import { dataOf, errorOf } from './helpers/response';
 
 const EMAIL = 'john@example.com';
 const PASSWORD = 'Passw0rdX';
@@ -80,7 +81,7 @@ describe('Login email confirmation by link (e2e)', () => {
     const response = await login();
     expect(response.statusCode).toBe(202);
     return {
-      attemptId: response.json<{ attemptId: string }>().attemptId,
+      attemptId: dataOf<{ attemptId: string }>(response).attemptId,
       token: lastToken(),
     };
   }
@@ -94,7 +95,7 @@ describe('Login email confirmation by link (e2e)', () => {
     const response = await login();
 
     expect(response.statusCode).toBe(202);
-    expect(response.json()).toMatchObject({
+    expect(dataOf(response)).toMatchObject({
       confirmationRequired: true,
       method: 'magic_link',
       expiresInSeconds: 600,
@@ -122,7 +123,7 @@ describe('Login email confirmation by link (e2e)', () => {
     const response = await confirm(token);
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ email: EMAIL, status: 'active' });
+    expect(dataOf(response)).toMatchObject({ email: EMAIL, status: 'active' });
     expect(authCookies(response).sort()).toEqual([
       'access_token',
       'refresh_token',
@@ -153,7 +154,8 @@ describe('Login email confirmation by link (e2e)', () => {
     const response = await confirm('x'.repeat(43));
 
     expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({
+    expect(errorOf(response)).toEqual({
+      code: 'LOGIN_CONFIRMATION_INVALID',
       message: 'Invalid or expired confirmation',
     });
   });
@@ -221,7 +223,7 @@ describe('Login email confirmation by link (e2e)', () => {
       const response = await resend(attemptId);
 
       expect(response.statusCode).toBe(202);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         method: 'magic_link',
         attemptId,
       });

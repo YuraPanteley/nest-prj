@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { createTestApp, SentMail } from './helpers/create-test-app';
+import { dataOf, errorOf } from './helpers/response';
 
 const EMAIL = 'john@example.com';
 const PASSWORD = 'Passw0rdX';
@@ -54,7 +55,7 @@ describe('Registration (e2e)', () => {
     expect(response.statusCode).toBe(202);
     const mail = sentMails[sentMails.length - 1];
     return {
-      attemptId: response.json<{ attemptId: string }>().attemptId,
+      attemptId: dataOf<{ attemptId: string }>(response).attemptId,
       code: /Your code: (\d{6})/.exec(mail.text)![1],
       token: /token=(\S+)/.exec(mail.text)![1],
     };
@@ -96,13 +97,13 @@ describe('Registration (e2e)', () => {
       });
 
       expect(response.statusCode).toBe(202);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
         method: 'otp_and_magic_link',
         expiresInSeconds: 600,
         resendAfterSeconds: 60,
       });
-      expect(response.json<{ attemptId: string }>().attemptId).toEqual(
+      expect(dataOf<{ attemptId: string }>(response).attemptId).toEqual(
         expect.any(String),
       );
 
@@ -122,7 +123,7 @@ describe('Registration (e2e)', () => {
       const response = await register();
 
       expect(response.statusCode).toBe(201);
-      expect(response.json()).toEqual({
+      expect(dataOf(response)).toEqual({
         id: expect.any(String) as string,
         email: EMAIL,
         status: 'active',
@@ -170,9 +171,9 @@ describe('Registration (e2e)', () => {
       for (const body of cases) {
         const response = await register(body);
         expect(response.statusCode).toBe(400);
-        expect(
-          Array.isArray(response.json<{ message: unknown }>().message),
-        ).toBe(true);
+        const error = errorOf(response);
+        expect(error.code).toBe('VALIDATION_FAILED');
+        expect(Array.isArray(error.details?.issues)).toBe(true);
       }
       expect(await countRows('users')).toBe(0);
       expect(sentMails).toHaveLength(0);
@@ -215,7 +216,7 @@ describe('Registration (e2e)', () => {
 
       const first = await confirm({ attemptId, code });
       expect(first.statusCode).toBe(200);
-      expect(first.json()).toEqual({
+      expect(dataOf(first)).toEqual({
         id: expect.any(String) as string,
         email: EMAIL,
         status: 'active',
@@ -286,7 +287,7 @@ describe('Registration (e2e)', () => {
 
       const first = await confirm({ token });
       expect(first.statusCode).toBe(200);
-      expect(first.json()).toMatchObject({ email: EMAIL, status: 'active' });
+      expect(dataOf(first)).toMatchObject({ email: EMAIL, status: 'active' });
 
       const second = await confirm({ token });
       expect(second.statusCode).toBe(400);
@@ -343,7 +344,7 @@ describe('Registration (e2e)', () => {
       await ageLastSend(61);
       const response = await resend();
       expect(response.statusCode).toBe(202);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
         method: 'otp_and_magic_link',
       });
@@ -358,7 +359,7 @@ describe('Registration (e2e)', () => {
       const fresh = {
         code: /Your code: (\d{6})/.exec(sentMails[1].text)![1],
         token: /token=(\S+)/.exec(sentMails[1].text)![1],
-        attemptId: response.json<{ attemptId: string }>().attemptId,
+        attemptId: dataOf<{ attemptId: string }>(response).attemptId,
       };
 
       expect((await confirm({ token: old.token })).statusCode).toBe(400);
@@ -422,7 +423,7 @@ describe('Registration (e2e)', () => {
 
       // The keys of the real 202 and 200 answers match the documented schemas.
       const pending = await register();
-      expect(Object.keys(pending.json<object>()).sort()).toEqual(
+      expect(Object.keys(dataOf<object>(pending)).sort()).toEqual(
         Object.keys(
           document.components.schemas.ConfirmationRequired.properties,
         ).sort(),
@@ -430,7 +431,7 @@ describe('Registration (e2e)', () => {
 
       const { token } = await registerPending('jane@example.com');
       const confirmed = await confirm({ token });
-      expect(Object.keys(confirmed.json<object>()).sort()).toEqual(
+      expect(Object.keys(dataOf<object>(confirmed)).sort()).toEqual(
         Object.keys(
           document.components.schemas.AccountSummary.properties,
         ).sort(),

@@ -5,6 +5,8 @@ import {
   AuditEventMap,
   AuditRecord,
 } from '@/core/audit/audit-events';
+import { BusinessError } from '@/core/errors/business-error';
+import { ErrorCode } from '@/core/errors/error-code';
 
 /** The only thing a client ever learns about a refused login. */
 export const INVALID_CREDENTIALS = 'Invalid email or password';
@@ -18,8 +20,10 @@ export const INVALID_CREDENTIALS = 'Invalid email or password';
  */
 export class InvalidCredentialsException
   extends UnauthorizedException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.InvalidCredentials;
+
   constructor(private readonly failure: AuditEventMap['login.failed']) {
     super(INVALID_CREDENTIALS);
   }

@@ -2,6 +2,7 @@ import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { DataSource } from 'typeorm';
 
 import { createTestApp, SentMail } from './helpers/create-test-app';
+import { dataOf, errorOf } from './helpers/response';
 
 const EMAIL = 'john@example.com';
 const PASSWORD = 'Passw0rdX';
@@ -97,7 +98,7 @@ describe('Login email confirmation by code (e2e)', () => {
     const response = await login();
     expect(response.statusCode).toBe(202);
     return {
-      attemptId: response.json<Required>().attemptId,
+      attemptId: dataOf<Required>(response).attemptId,
       code: lastCode(),
     };
   }
@@ -119,7 +120,7 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await login();
 
       expect(response.statusCode).toBe(202);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
         method: 'otp',
         expiresInSeconds: 600,
@@ -167,9 +168,11 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await login();
 
       expect(response.statusCode).toBe(429);
-      const body = response.json<{ retryAfterSeconds: number }>();
-      expect(body.retryAfterSeconds).toBeGreaterThan(0);
-      expect(body.retryAfterSeconds).toBeLessThanOrEqual(60);
+      const error = errorOf(response);
+      expect(error.code).toBe('LOGIN_CHALLENGE_COOLDOWN');
+      const seconds = error.details?.retryAfterSeconds as number;
+      expect(seconds).toBeGreaterThan(0);
+      expect(seconds).toBeLessThanOrEqual(60);
       expect(await rows()).toHaveLength(1);
       expect(sentMails).toHaveLength(1);
       hasNoAuthCookies(response);
@@ -229,7 +232,7 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await confirm(attemptId, code);
 
       expect(response.statusCode).toBe(200);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         email: EMAIL,
         status: 'active',
       });
@@ -275,7 +278,8 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await confirm(attemptId, wrong);
 
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toMatchObject({
+      expect(errorOf(response)).toEqual({
+        code: 'LOGIN_CONFIRMATION_INVALID',
         message: 'Invalid or expired confirmation',
       });
       hasNoAuthCookies(response);
@@ -291,7 +295,8 @@ describe('Login email confirmation by code (e2e)', () => {
       );
 
       expect(response.statusCode).toBe(400);
-      expect(response.json()).toMatchObject({
+      expect(errorOf(response)).toEqual({
+        code: 'LOGIN_CONFIRMATION_INVALID',
         message: 'Invalid or expired confirmation',
       });
     });
@@ -386,8 +391,9 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await resend(attemptId);
 
       expect(response.statusCode).toBe(429);
+      expect(errorOf(response).code).toBe('LOGIN_RESEND_TOO_EARLY');
       expect(
-        response.json<{ retryAfterSeconds: number }>().retryAfterSeconds,
+        errorOf(response).details?.retryAfterSeconds as number,
       ).toBeGreaterThan(0);
       expect(sentMails).toHaveLength(1);
     });
@@ -399,7 +405,7 @@ describe('Login email confirmation by code (e2e)', () => {
       const response = await resend(attemptId);
 
       expect(response.statusCode).toBe(202);
-      expect(response.json()).toMatchObject({
+      expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
         method: 'otp',
         attemptId,

@@ -6,9 +6,15 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 
+import { envelopeOf, ResponseMetaBody } from '@/core/response/envelope-schema';
 import { LoginThrottle } from '@/core/throttler/login-throttle.decorator';
 import { setAuthCookies } from '@/modules/auth/auth-cookies';
 import {
@@ -29,6 +35,7 @@ import {
  * The stricter login limit covers every route here; each route keeps its own
  * counter per client IP.
  */
+@ApiExtraModels(AccountSummary, ConfirmationRequired, ResponseMetaBody)
 @ApiTags('auth')
 @LoginThrottle()
 @Controller('auth/login')
@@ -46,7 +53,7 @@ export class LoginConfirmationController {
   @ApiResponse({
     status: 200,
     description: 'Logged in: both cookies are set.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 400,
@@ -82,7 +89,7 @@ export class LoginConfirmationController {
   @ApiResponse({
     status: 200,
     description: 'Logged in: both cookies are set.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 400,
@@ -115,7 +122,7 @@ export class LoginConfirmationController {
   @ApiResponse({
     status: 202,
     description: 'A new email was sent.',
-    type: ConfirmationRequired,
+    schema: envelopeOf(ConfirmationRequired),
   })
   @ApiResponse({
     status: 400,

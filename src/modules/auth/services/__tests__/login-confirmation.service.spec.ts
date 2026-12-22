@@ -213,9 +213,7 @@ describe('LoginConfirmationService', () => {
         expect(error).toBeInstanceOf(LoginCooldownException);
         const exception = error as LoginCooldownException;
         expect(exception.getStatus()).toBe(429);
-        expect(exception.getResponse()).toMatchObject({
-          retryAfterSeconds: 40,
-        });
+        expect(exception.errorDetails).toEqual({ retryAfterSeconds: 40 });
         expect(challenges.lockUserStatus).not.toHaveBeenCalled();
         expect(challenges.create).not.toHaveBeenCalled();
         expect(challenges.supersede).not.toHaveBeenCalled();
@@ -229,7 +227,7 @@ describe('LoginConfirmationService', () => {
           service.start(user),
         )) as LoginCooldownException;
 
-        expect(error.getResponse()).toMatchObject({ retryAfterSeconds: 1 });
+        expect(error.errorDetails).toEqual({ retryAfterSeconds: 1 });
       });
 
       it('describes itself for the audit log, with the user and no secret', async () => {
@@ -699,7 +697,7 @@ describe('LoginConfirmationService', () => {
       expect(error).toBeInstanceOf(LoginResendTooEarlyException);
       const exception = error as LoginResendTooEarlyException;
       expect(exception.getStatus()).toBe(429);
-      expect(exception.getResponse()).toMatchObject({ retryAfterSeconds: 15 });
+      expect(exception.errorDetails).toEqual({ retryAfterSeconds: 15 });
       expect(exception.toAuditRecord()).toEqual<AuditRecord>({
         event: 'login.resend_rejected',
         data: { attemptId: 'a1', reason: 'cooldown' },

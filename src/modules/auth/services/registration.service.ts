@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Transactional } from 'typeorm-transactional';
 
 import { AuditLogService } from '@/core/audit/audit-log.service';
@@ -20,6 +16,7 @@ import { RegistrationSettings } from '@/modules/auth/entities/registration-setti
 import { RegistrationSettingsRepository } from '@/modules/auth/repositories/registration-settings.repository';
 import {
   AttemptsExhaustedException,
+  ConfirmationEmailNotSentException,
   InvalidConfirmationException,
   RegistrationUnavailableException,
   ResendTooEarlyException,
@@ -362,9 +359,7 @@ export class RegistrationService {
         'Failed to send confirmation email',
         error instanceof Error ? error.stack : String(error),
       );
-      throw new ServiceUnavailableException(
-        'Confirmation email could not be sent, try resend later',
-      );
+      throw new ConfirmationEmailNotSentException();
     }
   }
 }

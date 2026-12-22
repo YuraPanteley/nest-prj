@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  Logger,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { context, SpanStatusCode, trace } from '@opentelemetry/api';
 import { Transactional } from 'typeorm-transactional';
 
@@ -21,6 +17,7 @@ import {
   InvalidLoginConfirmationException,
   LoginAttemptsExhaustedException,
   LoginCooldownException,
+  LoginEmailNotSentException,
   LoginResendTooEarlyException,
   LoginResendUnknownException,
 } from '@/modules/auth/exceptions/login-confirmation.exceptions';
@@ -356,9 +353,7 @@ export class LoginConfirmationService {
         'Failed to send login confirmation email',
         error instanceof Error ? error.stack : String(error),
       );
-      throw new ServiceUnavailableException(
-        'Confirmation email could not be sent, try resend later',
-      );
+      throw new LoginEmailNotSentException();
     } finally {
       // Always ended, even on an error: an open span breaks the trace.
       span.end();

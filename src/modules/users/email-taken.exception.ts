@@ -1,6 +1,8 @@
 import { ConflictException } from '@nestjs/common';
 
 import { Auditable, AuditRecord } from '@/core/audit/audit-events';
+import { BusinessError } from '@/core/errors/business-error';
+import { ErrorCode } from '@/core/errors/error-code';
 
 /**
  * Thrown when a user with this email already exists. Creating users goes
@@ -9,8 +11,10 @@ import { Auditable, AuditRecord } from '@/core/audit/audit-events';
  */
 export class EmailTakenException
   extends ConflictException
-  implements Auditable
+  implements Auditable, BusinessError
 {
+  readonly errorCode = ErrorCode.EmailTaken;
+
   constructor(private readonly email: string) {
     super('User with this email already exists');
   }

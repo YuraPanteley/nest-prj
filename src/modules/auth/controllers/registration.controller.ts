@@ -6,9 +6,15 @@ import {
   Post,
   Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyReply } from 'fastify';
 
+import { envelopeOf, ResponseMetaBody } from '@/core/response/envelope-schema';
 import { RegistrationThrottle } from '@/core/throttler/registration-throttle.decorator';
 import { ConfirmRegistrationDto } from '@/modules/auth/dto/confirm-registration.dto';
 import { RegisterDto } from '@/modules/auth/dto/register.dto';
@@ -23,6 +29,7 @@ import {
 
 // The stricter limit covers every route of this controller; each route keeps
 // its own counter per client IP.
+@ApiExtraModels(AccountSummary, ConfirmationRequired, ResponseMetaBody)
 @ApiTags('registration')
 @RegistrationThrottle()
 @Controller('auth/register')
@@ -35,12 +42,12 @@ export class RegistrationController {
   @ApiResponse({
     status: 201,
     description: 'Confirmation is off: the account is active.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 202,
     description: 'Confirmation is on: an email with a code/link was sent.',
-    type: ConfirmationRequired,
+    schema: envelopeOf(ConfirmationRequired),
   })
   @ApiResponse({ status: 400, description: 'Invalid input.', type: ErrorBody })
   @ApiResponse({
@@ -78,7 +85,7 @@ export class RegistrationController {
   @ApiResponse({
     status: 200,
     description: 'The account is active.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 400,
@@ -100,7 +107,7 @@ export class RegistrationController {
   @ApiResponse({
     status: 202,
     description: 'A new email was sent.',
-    type: ConfirmationRequired,
+    schema: envelopeOf(ConfirmationRequired),
   })
   @ApiResponse({
     status: 400,

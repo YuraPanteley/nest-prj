@@ -207,9 +207,11 @@ describe('LoginConfirmationController', () => {
       const response = await post('/auth/login/resend', { attemptId });
 
       expect(response.statusCode).toBe(429);
+      // No global filter in this test app: Nest's default body. The final
+      // format (error.details.retryAfterSeconds) is checked in the e2e tests.
       expect(response.json()).toMatchObject({
         statusCode: 429,
-        retryAfterSeconds: 42,
+        message: expect.stringContaining('42') as string,
       });
     });
 

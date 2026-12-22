@@ -7,9 +7,15 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
+import { envelopeOf, ResponseMetaBody } from '@/core/response/envelope-schema';
 import { LoginThrottle } from '@/core/throttler/login-throttle.decorator';
 import {
   clearAuthCookies,
@@ -26,6 +32,7 @@ import {
 } from '@/modules/auth/types/registration.types';
 
 /** The life of a session: login, refresh and logout. */
+@ApiExtraModels(AccountSummary, ConfirmationRequired, ResponseMetaBody)
 @ApiTags('auth')
 @Controller('auth')
 export class SessionController {
@@ -47,14 +54,14 @@ export class SessionController {
   @ApiResponse({
     status: 200,
     description: 'Logged in: both cookies are set.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 202,
     description:
       'The email confirmation is on: a code or a link was sent. No cookie ' +
       'yet, finish with POST /auth/login/confirm/otp or /confirm/magic-link.',
-    type: ConfirmationRequired,
+    schema: envelopeOf(ConfirmationRequired),
   })
   @ApiResponse({ status: 400, description: 'Invalid input.', type: ErrorBody })
   @ApiResponse({
@@ -103,7 +110,7 @@ export class SessionController {
   @ApiResponse({
     status: 200,
     description: 'Both cookies are replaced.',
-    type: AccountSummary,
+    schema: envelopeOf(AccountSummary),
   })
   @ApiResponse({
     status: 401,

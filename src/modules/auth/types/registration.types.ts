@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+import { ResponseMetaBody } from '@/core/response/envelope-schema';
 import { UserStatus } from '@/modules/users/user.entity';
 
 /** Which secrets the email carries, decided by the server settings. */
@@ -56,17 +57,31 @@ export class ConfirmationRequired {
 /** 201 with an `AccountSummary`, or 202 with `ConfirmationRequired`. */
 export type RegisterResult = AccountSummary | ConfirmationRequired;
 
-/** Shape of every error body (Nest default). */
-export class ErrorBody {
-  @ApiProperty({ example: 400 })
-  statusCode: number;
+/** Shape of every error body: `{ error: { code, message, details? }, meta }`. */
+export class ErrorDetailsBody {
+  @ApiProperty({
+    example: 'AUTH_INVALID_CREDENTIALS',
+    description: 'A stable business code: switch on it, not on the message.',
+  })
+  code: string;
+
+  @ApiProperty({ example: 'Invalid email or password' })
+  message: string;
 
   @ApiProperty({
-    oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }],
-    description: 'A text, or a list of texts for validation errors.',
+    required: false,
+    type: Object,
+    description:
+      'Extra facts: `issues` for VALIDATION_FAILED, `retryAfterSeconds` ' +
+      'for a cooldown.',
   })
-  message: string | string[];
+  details?: Record<string, unknown>;
+}
 
-  @ApiProperty({ example: 'Bad Request', required: false })
-  error?: string;
+export class ErrorBody {
+  @ApiProperty({ type: ErrorDetailsBody })
+  error: ErrorDetailsBody;
+
+  @ApiProperty({ type: ResponseMetaBody })
+  meta: ResponseMetaBody;
 }
