@@ -112,12 +112,13 @@ describe('RegistrationService', () => {
       });
     });
 
-    /** Confirmation on, code + link enabled, everything succeeds. */
-    function arrangePendingRegistration(): void {
+    /** Confirmation on, the chosen method, everything succeeds. */
+    function arrangePendingRegistration(
+      confirmationMethod: 'otp' | 'magic_link' = 'otp',
+    ): void {
       settingsRepository.get.mockResolvedValue({
         confirmationRequired: true,
-        otpEnabled: true,
-        magicLinkEnabled: true,
+        confirmationMethod,
       });
       usersService.create.mockResolvedValue({
         id: 'user-1',
@@ -133,7 +134,7 @@ describe('RegistrationService', () => {
       mailService.send.mockResolvedValue(undefined);
     }
 
-    it('creates a pending user, saves only hashes and emails the code and the link when confirmation is on', async () => {
+    it('creates a pending user, saves only the hash and emails the code when the method is otp', async () => {
       arrangePendingRegistration();
 
       const result = await service.register({
@@ -148,12 +149,13 @@ describe('RegistrationService', () => {
       });
       // The database gets the hashes, never the plain code or token.
       expect(secrets.hashCode).toHaveBeenCalledWith('user-1', '123456');
-      expect(secrets.hashToken).toHaveBeenCalledWith('tok-abc');
+      // ONE method: no token is made at all.
+      expect(secrets.generateToken).not.toHaveBeenCalled();
       expect(challengeRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'user-1',
           codeHash: 'code-hash',
-          tokenHash: 'token-hash',
+          tokenHash: null,
         }),
       );
       // The plain values go only to the email.
@@ -163,25 +165,44 @@ describe('RegistrationService', () => {
       ];
       expect(mail.to).toBe('john@example.com');
       expect(mail.text).toContain('123456');
-      expect(mail.text).toContain(
-        'http://app.test/register/confirm?token=tok-abc',
-      );
+      expect(mail.text).not.toContain('token=');
       // The API answer has the attempt id, but no code and no token.
       expect(result).toEqual({
         confirmationRequired: true,
-        method: 'otp_and_magic_link',
+        method: 'otp',
         attemptId: 'attempt-1',
         expiresInSeconds: 600,
         resendAfterSeconds: 60,
       });
       expect(JSON.stringify(result)).not.toContain('123456');
-      expect(JSON.stringify(result)).not.toContain('tok-abc');
       expect(audit.log).toHaveBeenCalledWith('confirmation.email_sent', {
         userId: 'user-1',
         attemptId: 'attempt-1',
         email: 'john@example.com',
-        method: 'otp_and_magic_link',
+        method: 'otp',
       });
+    });
+
+    it('emails only the link, and makes no code, when the method is magic_link', async () => {
+      arrangePendingRegistration('magic_link');
+
+      const result = await service.register({
+        email: 'john@example.com',
+        password: 'Passw0rdX',
+      });
+
+      expect(secrets.generateCode).not.toHaveBeenCalled();
+      expect(secrets.hashToken).toHaveBeenCalledWith('tok-abc');
+      expect(challengeRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ codeHash: null, tokenHash: 'token-hash' }),
+      );
+      const [[mail]] = mailService.send.mock.calls as [[{ text: string }]];
+      expect(mail.text).toContain(
+        'http://app.test/register/confirm?token=tok-abc',
+      );
+      expect(mail.text).not.toMatch(/Your code/);
+      expect(result).toMatchObject({ method: 'magic_link' });
+      expect(JSON.stringify(result)).not.toContain('tok-abc');
     });
 
     it('answers 503 but keeps the user and the attempt when the email cannot be sent', async () => {
@@ -201,7 +222,7 @@ describe('RegistrationService', () => {
         userId: 'user-1',
         attemptId: 'attempt-1',
         email: 'john@example.com',
-        method: 'otp_and_magic_link',
+        method: 'otp',
       });
       expect(audit.log).not.toHaveBeenCalledWith(
         'confirmation.email_sent',
@@ -417,21 +438,40 @@ describe('RegistrationService', () => {
       mailService.send.mockResolvedValue(undefined);
     }
 
-    it('issues a fresh attempt by the same methods and emails it', async () => {
-      arrangeResend({ codeHash: 'old-code', tokenHash: 'old-token' });
+    it.each([
+      ['otp', { codeHash: 'old-code', tokenHash: null }, 'code-hash', null],
+      [
+        'magic_link',
+        { codeHash: null, tokenHash: 'old-token' },
+        null,
+        'token-hash',
+      ],
+    ] as const)(
+      'issues a fresh attempt by the same method (%s) and emails it',
+      async (method, previous, codeHash, tokenHash) => {
+        arrangeResend({ ...previous });
+
+        const result = await service.resend(dto);
+
+        expect(challengeRepository.reissue).toHaveBeenCalledWith({
+          userId: 'user-1',
+          codeHash,
+          tokenHash,
+          cooldownSeconds: 60,
+        });
+        expect(result).toMatchObject({ method });
+      },
+    );
+
+    it('emails the new secret and audits the accepted resend', async () => {
+      arrangeResend({ codeHash: 'old-code', tokenHash: null });
 
       const result = await service.resend(dto);
 
-      expect(challengeRepository.reissue).toHaveBeenCalledWith({
-        userId: 'user-1',
-        codeHash: 'code-hash',
-        tokenHash: 'token-hash',
-        cooldownSeconds: 60,
-      });
       expect(mailService.send).toHaveBeenCalledTimes(1);
       expect(result).toEqual({
         confirmationRequired: true,
-        method: 'otp_and_magic_link',
+        method: 'otp',
         attemptId: 'attempt-2',
         expiresInSeconds: 600,
         resendAfterSeconds: 60,
@@ -497,7 +537,7 @@ describe('RegistrationService', () => {
     });
 
     it('answers 503 but keeps the new attempt when the email cannot be sent', async () => {
-      arrangeResend({ codeHash: 'old-code', tokenHash: 'old-token' });
+      arrangeResend({ codeHash: 'old-code', tokenHash: null });
       mailService.send.mockRejectedValue(new Error('smtp down'));
       jest.spyOn(Logger.prototype, 'error').mockImplementation();
 
@@ -510,7 +550,7 @@ describe('RegistrationService', () => {
         userId: 'user-1',
         attemptId: 'attempt-2',
         email: 'john@example.com',
-        method: 'otp_and_magic_link',
+        method: 'otp',
       });
     });
   });

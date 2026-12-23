@@ -75,8 +75,7 @@ describe('Login, refresh and logout (e2e)', () => {
     await dataSource.query('TRUNCATE users CASCADE');
     await dataSource.query(
       `UPDATE registration_settings
-       SET confirmation_required = false, otp_enabled = true,
-           magic_link_enabled = true`,
+       SET confirmation_required = false, confirmation_method = 'otp'`,
     );
     // The audit log is one JSON line per record, written through Nest's
     // Logger: watch it (and keep the test output quiet).

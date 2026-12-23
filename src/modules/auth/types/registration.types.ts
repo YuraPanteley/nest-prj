@@ -3,14 +3,10 @@ import { ApiProperty } from '@nestjs/swagger';
 import { ResponseMetaBody } from '@/core/response/envelope-schema';
 import { UserStatus } from '@/modules/users/user.entity';
 
-/** Which secrets the email carries, decided by the server settings. */
-export type ConfirmationMethod = 'otp' | 'magic_link' | 'otp_and_magic_link';
+/** What the email carries: ONE way, chosen by the server settings. */
+export type ConfirmationMethod = 'otp' | 'magic_link';
 
-const CONFIRMATION_METHODS: ConfirmationMethod[] = [
-  'otp',
-  'magic_link',
-  'otp_and_magic_link',
-];
+const CONFIRMATION_METHODS: ConfirmationMethod[] = ['otp', 'magic_link'];
 
 /**
  * These are classes (not interfaces) only so that Swagger can describe them;
@@ -37,7 +33,7 @@ export class ConfirmationRequired {
 
   @ApiProperty({
     enum: CONFIRMATION_METHODS,
-    description: 'What the email contains: a code, a link or both.',
+    description: 'What the email contains: a code or a link, never both.',
   })
   method: ConfirmationMethod;
 

@@ -123,7 +123,7 @@ export class RegistrationService {
       email: user.email,
       code,
       token,
-      response: this.buildConfirmationResponse(challenge.id, code, token),
+      response: this.buildConfirmationResponse(challenge.id, code),
     };
   }
 
@@ -270,7 +270,7 @@ export class RegistrationService {
       email: user.email,
       code,
       token,
-      response: this.buildConfirmationResponse(attemptId, code, token),
+      response: this.buildConfirmationResponse(attemptId, code),
     };
   }
 
@@ -283,17 +283,15 @@ export class RegistrationService {
     return settings;
   }
 
-  /** Only the methods enabled in settings are issued. */
+  /** ONE secret, by the method of the settings (never both). */
   private generateSecrets(settings: RegistrationSettings): {
     code: string | undefined;
     token: string | undefined;
   } {
-    return {
-      code: settings.otpEnabled ? this.secrets.generateCode() : undefined,
-      token: settings.magicLinkEnabled
-        ? this.secrets.generateToken()
-        : undefined,
-    };
+    // The CHECK constraint guarantees a method while confirmation is on.
+    return settings.confirmationMethod === 'magic_link'
+      ? { code: undefined, token: this.secrets.generateToken() }
+      : { code: this.secrets.generateCode(), token: undefined };
   }
 
   private toAccount(
@@ -305,14 +303,9 @@ export class RegistrationService {
   private buildConfirmationResponse(
     attemptId: string,
     code: string | undefined,
-    token: string | undefined,
   ): ConfirmationRequired {
-    let method: ConfirmationMethod = 'magic_link';
-    if (code && token) {
-      method = 'otp_and_magic_link';
-    } else if (code) {
-      method = 'otp';
-    }
+    // ONE secret per attempt: a code means otp, no code means the link.
+    const method: ConfirmationMethod = code ? 'otp' : 'magic_link';
 
     return {
       confirmationRequired: true,
@@ -339,9 +332,7 @@ export class RegistrationService {
     }
     if (token) {
       const baseUrl = this.config.get('PUBLIC_APP_URL').replace(/\/+$/, '');
-      lines.push(
-        `Or open the link: ${baseUrl}/register/confirm?token=${token}`,
-      );
+      lines.push(`Open the link: ${baseUrl}/register/confirm?token=${token}`);
     }
     lines.push(`It is valid for ${CHALLENGE_TTL_MINUTES} minutes.`);
 

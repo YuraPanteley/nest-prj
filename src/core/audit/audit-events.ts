@@ -1,4 +1,4 @@
-type ConfirmationMethod = 'otp' | 'magic_link' | 'otp_and_magic_link';
+type ConfirmationMethod = 'otp' | 'magic_link';
 
 /** Why a JWT was refused: the categories of the spec, nothing finer. */
 export type JwtRejectionReason =

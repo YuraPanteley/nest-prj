@@ -1,3 +1,4 @@
+import type { ConfirmationMethod } from '@/modules/auth/types/registration.types';
 import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 
 /**
@@ -12,11 +13,12 @@ export class RegistrationSettings {
   @Column({ name: 'confirmation_required', type: 'boolean' })
   confirmationRequired: boolean;
 
-  @Column({ name: 'otp_enabled', type: 'boolean', default: false })
-  otpEnabled: boolean;
-
-  @Column({ name: 'magic_link_enabled', type: 'boolean', default: false })
-  magicLinkEnabled: boolean;
+  /**
+   * How the email confirms: the server picks ONE way. `null` only while
+   * confirmation is off (a CHECK constraint in the migration).
+   */
+  @Column({ name: 'confirmation_method', type: 'text', nullable: true })
+  confirmationMethod: ConfirmationMethod | null;
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;

@@ -33,8 +33,7 @@ describe('Registration (e2e)', () => {
     await dataSource.query('TRUNCATE users CASCADE');
     await dataSource.query(
       `UPDATE registration_settings
-       SET confirmation_required = true, otp_enabled = true,
-           magic_link_enabled = true`,
+       SET confirmation_required = true, confirmation_method = 'otp'`,
     );
     sentMails.length = 0;
     mailControl.failing = false;
@@ -56,8 +55,9 @@ describe('Registration (e2e)', () => {
     const mail = sentMails[sentMails.length - 1];
     return {
       attemptId: dataOf<{ attemptId: string }>(response).attemptId,
-      code: /Your code: (\d{6})/.exec(mail.text)![1],
-      token: /token=(\S+)/.exec(mail.text)![1],
+      // The mail has ONE secret: the other one is empty.
+      code: /Your code: (\d{6})/.exec(mail.text)?.[1] ?? '',
+      token: /token=(\S+)/.exec(mail.text)?.[1] ?? '',
     };
   }
 
@@ -84,13 +84,20 @@ describe('Registration (e2e)', () => {
       [seconds],
     );
 
+  /** The server picks ONE way to confirm: the code or the link. */
+  const setMethod = (method: 'otp' | 'magic_link') =>
+    dataSource.query(
+      'UPDATE registration_settings SET confirmation_method = $1',
+      [method],
+    );
+
   const statusesOf = (responses: { statusCode: number }[]) =>
     responses.map((r) => r.statusCode).sort((a, b) => a - b);
 
   // ---- register ----------------------------------------------------------
 
   describe('POST /auth/register', () => {
-    it('answers 202 with an attempt id and emails the code and the link', async () => {
+    it('answers 202 with an attempt id and emails only the code (method otp)', async () => {
       const response = await register({
         email: 'John@Example.com ',
         password: PASSWORD,
@@ -99,7 +106,7 @@ describe('Registration (e2e)', () => {
       expect(response.statusCode).toBe(202);
       expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
-        method: 'otp_and_magic_link',
+        method: 'otp',
         expiresInSeconds: 600,
         resendAfterSeconds: 60,
       });
@@ -107,12 +114,31 @@ describe('Registration (e2e)', () => {
         expect.any(String),
       );
 
-      // The address was trimmed and lowercased; the mail has both secrets.
+      // The address was trimmed and lowercased; the mail has ONE secret.
       expect(sentMails).toHaveLength(1);
       expect(sentMails[0].to).toBe(EMAIL);
       expect(sentMails[0].text).toMatch(/Your code: \d{6}/);
-      expect(sentMails[0].text).toContain('/register/confirm?token=');
+      expect(sentMails[0].text).not.toContain('token=');
       expect(await userStatus()).toBe('pending');
+    });
+
+    it('emails only the link when the server method is magic_link', async () => {
+      await setMethod('magic_link');
+
+      const response = await register();
+
+      expect(response.statusCode).toBe(202);
+      expect(dataOf(response)).toMatchObject({ method: 'magic_link' });
+      expect(sentMails[0].text).toContain('/register/confirm?token=');
+      expect(sentMails[0].text).not.toMatch(/Your code/);
+    });
+
+    it('never has both methods: the table refuses a missing method while confirmation is on', async () => {
+      await expect(
+        dataSource.query(
+          'UPDATE registration_settings SET confirmation_method = NULL',
+        ),
+      ).rejects.toThrow();
     });
 
     it('answers 201 and activates at once when confirmation is off', async () => {
@@ -282,6 +308,9 @@ describe('Registration (e2e)', () => {
   // ---- confirm by link ---------------------------------------------------
 
   describe('POST /auth/register/confirm with a token', () => {
+    // The link exists only when the server method is magic_link.
+    beforeEach(() => setMethod('magic_link'));
+
     it('activates the user, and the same link cannot be used twice', async () => {
       const { token } = await registerPending();
 
@@ -346,39 +375,55 @@ describe('Registration (e2e)', () => {
       expect(response.statusCode).toBe(202);
       expect(dataOf(response)).toMatchObject({
         confirmationRequired: true,
-        method: 'otp_and_magic_link',
+        method: 'otp',
       });
       expect(sentMails).toHaveLength(1);
     });
 
-    it('invalidates the old code and link and works with the new ones', async () => {
+    it('invalidates the old code and works with the new one (otp)', async () => {
       const old = await registerPending();
       await ageLastSend(61);
       const response = await resend();
       expect(response.statusCode).toBe(202);
       const fresh = {
         code: /Your code: (\d{6})/.exec(sentMails[1].text)![1],
-        token: /token=(\S+)/.exec(sentMails[1].text)![1],
         attemptId: dataOf<{ attemptId: string }>(response).attemptId,
       };
 
-      expect((await confirm({ token: old.token })).statusCode).toBe(400);
-      const oldCode =
-        old.code === fresh.code
-          ? null
-          : await confirm({ attemptId: fresh.attemptId, code: old.code });
-      if (oldCode) {
-        expect(oldCode.statusCode).toBe(400);
+      // The old code stops working (unless, by chance, it is the same number).
+      if (old.code !== fresh.code) {
+        const stale = await confirm({
+          attemptId: fresh.attemptId,
+          code: old.code,
+        });
+        expect(stale.statusCode).toBe(400);
       }
-      expect((await confirm({ token: fresh.token })).statusCode).toBe(200);
+      const done = await confirm({
+        attemptId: fresh.attemptId,
+        code: fresh.code,
+      });
+      expect(done.statusCode).toBe(200);
+    });
+
+    it('invalidates the old link and works with the new one (magic_link)', async () => {
+      await setMethod('magic_link');
+      const old = await registerPending();
+      await ageLastSend(61);
+      const response = await resend();
+      expect(response.statusCode).toBe(202);
+      expect(dataOf(response)).toMatchObject({ method: 'magic_link' });
+      const freshToken = /token=(\S+)/.exec(sentMails[1].text)![1];
+
+      expect((await confirm({ token: old.token })).statusCode).toBe(400);
+      expect((await confirm({ token: freshToken })).statusCode).toBe(200);
     });
 
     it('answers 400 for an unknown email and for an active user', async () => {
       const unknown = await resend('nobody@example.com');
       expect(unknown.statusCode).toBe(400);
 
-      const { token } = await registerPending();
-      await confirm({ token });
+      const { attemptId, code } = await registerPending();
+      await confirm({ attemptId, code });
       sentMails.length = 0;
 
       const active = await resend();
@@ -429,6 +474,7 @@ describe('Registration (e2e)', () => {
         ).sort(),
       );
 
+      await setMethod('magic_link');
       const { token } = await registerPending('jane@example.com');
       const confirmed = await confirm({ token });
       expect(Object.keys(dataOf<object>(confirmed)).sort()).toEqual(
