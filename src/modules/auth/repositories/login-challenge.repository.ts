@@ -164,7 +164,7 @@ export class LoginChallengeRepository {
         consumedAt: () =>
           'CASE WHEN code_hash = :codeHash OR attempts + 1 >= :maxAttempts THEN now() END',
         consumedReason: () =>
-          `CASE WHEN code_hash = :codeHash THEN '${LoginChallengeConsumedReason.Confirmed}' WHEN attempts + 1 >= :maxAttempts THEN '${LoginChallengeConsumedReason.AttemptsExhausted}' END`,
+          'CASE WHEN code_hash = :codeHash THEN :confirmedReason WHEN attempts + 1 >= :maxAttempts THEN :exhaustedReason END',
       })
       .where('id = :challengeId', { challengeId })
       .andWhere('consumed_at IS NULL')
@@ -172,10 +172,13 @@ export class LoginChallengeRepository {
       .andWhere('last_sent_at > now() - make_interval(mins => :ttl)', {
         ttl: ttlMinutes,
       })
-      .setParameters({ codeHash, maxAttempts })
-      .returning(
-        `(consumed_reason = '${LoginChallengeConsumedReason.Confirmed}') AS matched`,
-      )
+      .setParameters({
+        codeHash,
+        maxAttempts,
+        confirmedReason: LoginChallengeConsumedReason.Confirmed,
+        exhaustedReason: LoginChallengeConsumedReason.AttemptsExhausted,
+      })
+      .returning('(consumed_reason = :confirmedReason) AS matched')
       .execute();
 
     const rows = result.raw as { matched: boolean }[];
