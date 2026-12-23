@@ -33,8 +33,8 @@ export function configureApp(app: INestApplication): void {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('Monolith boilerplate API')
-    .setDescription('User registration with email confirmation')
+    .setTitle('NestJS monolith API')
+    .setDescription('Registration, login and email confirmation')
     .setVersion('1.0')
     .build();
   // The page is /docs, the JSON document is /docs-json.
