@@ -137,28 +137,26 @@ describe('LoginService.login', () => {
       resendAfterSeconds: 60,
     };
 
-    it.each([true, 'true'])(
-      'starts the second step and makes no token, for the setting %j',
-      async (value) => {
-        settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = value;
-        confirmation.start.mockResolvedValue(required);
+    it('starts the second step and makes no token when the setting is on', async () => {
+      // ConfigService gives a real boolean: Joi converted the text of .env.
+      settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = true;
+      confirmation.start.mockResolvedValue(required);
 
-        const result = await service.login('john@example.com', PASSWORD);
+      const result = await service.login('john@example.com', PASSWORD);
 
-        expect(result).toBe(required);
-        expect(confirmation.start).toHaveBeenCalledTimes(1);
-        // The user comes from the password check, without a hash.
-        expect(confirmation.start).toHaveBeenCalledWith({
-          id: 'u1',
-          email: 'john@example.com',
-          status: 'active',
-        });
-        expect(tokens.signAccessToken).not.toHaveBeenCalled();
-        expect(tokens.signRefreshToken).not.toHaveBeenCalled();
-        // Not a success: the person is not in yet.
-        expect(audit.log).not.toHaveBeenCalled();
-      },
-    );
+      expect(result).toBe(required);
+      expect(confirmation.start).toHaveBeenCalledTimes(1);
+      // The user comes from the password check, without a hash.
+      expect(confirmation.start).toHaveBeenCalledWith({
+        id: 'u1',
+        email: 'john@example.com',
+        status: 'active',
+      });
+      expect(tokens.signAccessToken).not.toHaveBeenCalled();
+      expect(tokens.signRefreshToken).not.toHaveBeenCalled();
+      // Not a success: the person is not in yet.
+      expect(audit.log).not.toHaveBeenCalled();
+    });
 
     it('passes on the refusal of the second step (for example the 60 s pause)', async () => {
       settings.LOGIN_EMAIL_CONFIRMATION_ENABLED = true;

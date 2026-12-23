@@ -26,23 +26,23 @@ export function createThrottlerOptions(
     // Applies to every route.
     {
       name: 'default',
-      ttl: Number(config.get('THROTTLE_GLOBAL_TTL')),
-      limit: Number(config.get('THROTTLE_GLOBAL_LIMIT')),
+      ttl: config.get('THROTTLE_GLOBAL_TTL'),
+      limit: config.get('THROTTLE_GLOBAL_LIMIT'),
     },
     // Applies only to routes marked with @RegistrationThrottle().
     // The counter is kept per route and per client IP.
     {
       name: 'registration',
-      ttl: Number(config.get('REGISTRATION_THROTTLE_TTL')),
-      limit: Number(config.get('REGISTRATION_THROTTLE_LIMIT')),
+      ttl: config.get('REGISTRATION_THROTTLE_TTL'),
+      limit: config.get('REGISTRATION_THROTTLE_LIMIT'),
       skipIf: onlyForMarked(REGISTRATION_THROTTLE_KEY),
     },
     // Applies only to routes marked with @LoginThrottle(). It limits guesses
     // of a password: the counter is per route and per client IP.
     {
       name: 'login',
-      ttl: Number(config.get('LOGIN_THROTTLE_TTL')),
-      limit: Number(config.get('LOGIN_THROTTLE_LIMIT')),
+      ttl: config.get('LOGIN_THROTTLE_TTL'),
+      limit: config.get('LOGIN_THROTTLE_LIMIT'),
       skipIf: onlyForMarked(LOGIN_THROTTLE_KEY),
     },
   ];

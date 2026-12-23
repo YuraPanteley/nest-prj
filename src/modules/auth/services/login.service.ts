@@ -43,9 +43,7 @@ export class LoginService {
   ): Promise<LoginResult | ConfirmationRequired> {
     const user = await this.checkCredentials(email, password);
 
-    if (
-      String(this.config.get('LOGIN_EMAIL_CONFIRMATION_ENABLED')) === 'true'
-    ) {
+    if (this.config.get('LOGIN_EMAIL_CONFIRMATION_ENABLED')) {
       return this.confirmation.start(user);
     }
 

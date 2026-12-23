@@ -288,8 +288,7 @@ export class LoginConfirmationService {
 
   /** The server decides; the config is already validated at start-up. */
   private configuredMethod(): LoginChallengeMethod {
-    return String(this.config.get('LOGIN_EMAIL_CONFIRMATION_METHOD')) ===
-      'magic_link'
+    return this.config.get('LOGIN_EMAIL_CONFIRMATION_METHOD') === 'magic_link'
       ? 'magic_link'
       : 'otp';
   }

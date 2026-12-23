@@ -21,8 +21,8 @@ export class MailService {
     this.from = config.get('MAIL_FROM');
     this.transporter = createTransport({
       host: config.get('SMTP_HOST'),
-      port: Number(config.get('SMTP_PORT')),
-      secure: String(config.get('SMTP_SECURE')) === 'true',
+      port: config.get('SMTP_PORT'),
+      secure: config.get('SMTP_SECURE'),
       auth: user ? { user, pass: config.get('SMTP_PASSWORD') } : undefined,
     });
   }

@@ -18,7 +18,7 @@ import { ConfigService } from '@/core/config/config.service';
         type: 'postgres',
 
         host: config.get('POSTGRES_HOST'),
-        port: Number(config.get('POSTGRES_PORT')),
+        port: config.get('POSTGRES_PORT'),
         username: config.get('POSTGRES_USER'),
         password: config.get('POSTGRES_PASSWORD'),
         database: config.get('POSTGRES_DB'),
@@ -30,10 +30,10 @@ import { ConfigService } from '@/core/config/config.service';
         migrations: [
           __dirname + '/../../database/migrations/*.migration{.ts,.js}',
         ],
-        migrationsRun: String(config.get('POSTGRES_MIGRATIONS_RUN')) === 'true',
+        migrationsRun: config.get('POSTGRES_MIGRATIONS_RUN'),
 
-        synchronize: String(config.get('POSTGRES_SYNCHRONIZE')) === 'true',
-        logging: String(config.get('POSTGRES_LOGGING')) === 'true',
+        synchronize: config.get('POSTGRES_SYNCHRONIZE'),
+        logging: config.get('POSTGRES_LOGGING'),
       }),
       dataSourceFactory(options) {
         if (!options) {
