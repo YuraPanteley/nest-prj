@@ -23,3 +23,6 @@ process.env.JWT_REFRESH_SECRET = testKey('b');
 process.env.LOGIN_CHALLENGE_HMAC_KEY = testKey('c');
 process.env.JWT_ISSUER = 'e2e-issuer';
 process.env.JWT_AUDIENCE = 'e2e-audience';
+
+// Only read by main.ts; the validation still demands it.
+process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:4200';

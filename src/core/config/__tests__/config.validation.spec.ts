@@ -15,6 +15,7 @@ const SECRET_KEYS = [
 const VALID_ENV: Record<string, unknown> = {
   PORT: 3000,
   NODE_ENV: 'development',
+  CORS_ALLOWED_ORIGINS: 'http://localhost:4200',
   COOKIE_SECRET: 'cookie-secret',
   POSTGRES_HOST: 'localhost',
   POSTGRES_PORT: 5432,
@@ -103,6 +104,42 @@ describe('configValidationSchema', () => {
 
     it('is trimmed', () => {
       expect(validate({ [name]: '  value  ' }).value[name]).toBe('value');
+    });
+  });
+
+  describe('CORS_ALLOWED_ORIGINS', () => {
+    it('becomes a list, cutting spaces and empty items', () => {
+      const { message, value } = validate({
+        CORS_ALLOWED_ORIGINS:
+          ' http://localhost:4200 , https://app.example.com:8443,, ',
+      });
+
+      expect(message).toBeUndefined();
+      expect(value.CORS_ALLOWED_ORIGINS).toEqual([
+        'http://localhost:4200',
+        'https://app.example.com:8443',
+      ]);
+    });
+
+    it('is required', () => {
+      expect(validate({ CORS_ALLOWED_ORIGINS: undefined }).message).toContain(
+        'CORS_ALLOWED_ORIGINS',
+      );
+    });
+
+    it.each([
+      '*',
+      '',
+      ' , ',
+      'localhost:4200',
+      'ftp://example.com',
+      'http://localhost:4200/',
+      'http://localhost:4200/app',
+      'http://ok.example.com,*',
+    ])('rejects %j', (value) => {
+      expect(validate({ CORS_ALLOWED_ORIGINS: value }).message).toContain(
+        'CORS_ALLOWED_ORIGINS',
+      );
     });
   });
 

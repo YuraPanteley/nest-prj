@@ -8,6 +8,12 @@ export interface Config {
   NODE_ENV: 'development' | 'production';
 
   /**
+   * Origins the browser may call the API from (CORS), already split into a
+   * list. Exact origins only: scheme + host (+ port), no path, no "*".
+   */
+  CORS_ALLOWED_ORIGINS: string[];
+
+  /**
    * Cookie secret
    */
   COOKIE_SECRET: string;

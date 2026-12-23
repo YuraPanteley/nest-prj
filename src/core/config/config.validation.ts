@@ -20,6 +20,44 @@ const secretKey = () =>
           }),
     );
 
+/**
+ * A comma-separated list of exact origins, turned into an array. Cookies are
+ * sent with CORS here (credentials), so "*" and anything but a plain origin
+ * is refused at start-up instead of silently opening or closing the API.
+ */
+const originList = () =>
+  Joi.string().custom((value: string, helpers) => {
+    const origins = value
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean);
+    if (origins.length === 0) {
+      return helpers.message({
+        custom: '{{#label}} must list at least one origin',
+      });
+    }
+    for (const origin of origins) {
+      if (!isPlainOrigin(origin)) {
+        return helpers.message({
+          custom: `{{#label}} has an invalid origin "${origin}": use scheme and host like https://app.example.com, with no path and no trailing slash`,
+        });
+      }
+    }
+    return origins;
+  });
+
+function isPlainOrigin(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.origin === value
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Secrets that must never share a value. */
 const DISTINCT_SECRET_KEYS: (keyof Config)[] = [
   'AUTH_SECRET_HMAC_KEY',
@@ -32,6 +70,11 @@ const DISTINCT_SECRET_KEYS: (keyof Config)[] = [
 export const configValidationSchema = Joi.object<Config>({
   PORT: Joi.number().port().required(),
   NODE_ENV: Joi.string().valid('development', 'production').required(),
+
+  /**
+   * CORS: the browser origins that may call the API.
+   */
+  CORS_ALLOWED_ORIGINS: originList().required(),
 
   /**
    * Cookie secret
